@@ -62,7 +62,7 @@ async function request(path, options) {
   return response.status === 204 ? null : response.json();
 }
 
-function songRow(song, editable) {
+function songRow(song, editable, feedback) {
   const row = document.createElement('li');
   row.style.flexWrap = 'wrap';
   const title = document.createElement('span');
@@ -84,9 +84,9 @@ function songRow(song, editable) {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ published: !song.published })
         });
-        status.textContent = song.published ? 'Moved to private drafts.' : 'Published on 2005 Music.';
+        feedback.textContent = song.published ? 'Moved to private drafts.' : 'Published on 2005 Music.';
         await refresh(true);
-      } catch (error) { status.textContent = error.message; }
+      } catch (error) { feedback.textContent = error.message; }
       finally { action.disabled = false; }
     };
     const download = document.createElement('a');
@@ -104,10 +104,14 @@ async function refresh(signedIn) {
   ]);
   for (const [target, songs, editable, empty] of [
     ['public-songs', publicSongs, false, 'No published songs yet.'],
-    ['my-songs', privateSongs, true, 'No releases yet.']
+    ['my-songs', privateSongs, true, 'No releases yet.'],
+    ['profile-released', privateSongs.filter(song => song.published), true, 'You haven’t released any songs yet.'],
+    ['profile-drafts', privateSongs.filter(song => !song.published), true, 'No private drafts yet.'],
+    ['profile-public', publicSongs, false, 'No published songs yet.']
   ]) {
     const list = element(target);
-    list.replaceChildren(...songs.map(song => songRow(song, editable)));
+    const feedback = target.startsWith('profile-') ? element('profile-release-status') : status;
+    list.replaceChildren(...songs.map(song => songRow(song, editable, feedback)));
     if (!songs.length) {
       const message = document.createElement('li');
       message.textContent = empty;
@@ -141,6 +145,7 @@ try {
   const { enabled, user } = await request('/api/account');
   element('profile-message').textContent = user ? 'This is your space to manage your music.' : 'Sign in to view your profile.';
   element('profile-actions').hidden = !user;
+  element('profile-releases').hidden = !user;
   element('profile-sign-in').hidden = Boolean(user);
   if (user) {
     element('profile-title').textContent = 'Welcome, ' + (user.name || 'music lover') + '!';
