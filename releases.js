@@ -57,6 +57,7 @@ async function request(path, options) {
     const data = await response.json().catch(() => null);
     const error = new Error(data?.error || 'The request failed. Try again.');
     error.status = response.status;
+    error.field = data?.field;
     throw error;
   }
   return response.status === 204 ? null : response.json();
@@ -439,6 +440,80 @@ form.onsubmit = async event => {
   finally { button.disabled = false; }
 };
 
+function showProfile(user) {
+  element('profile-title').textContent = 'Welcome, ' + (user.name || 'music lover') + '!';
+  const bio = element('profile-bio');
+  if (bio) {
+    bio.textContent = user.bio ?? '';
+    bio.hidden = !user.bio;
+  }
+  status.textContent = 'Signed in as ' + user.name;
+}
+
+function connectProfileSettings(user) {
+  const toggle = element('profile-settings-toggle');
+  if (!toggle) return;
+  const settings = element('profile-settings');
+  const profileForm = element('edit-profile');
+  const passwordForm = element('change-password');
+  const profileStatus = element('edit-profile-status');
+  const passwordStatus = element('change-password-status');
+  const { displayName, bio } = profileForm.elements;
+  const { currentPassword, newPassword, confirmPassword } = passwordForm.elements;
+  displayName.value = user.name ?? '';
+  bio.value = user.bio ?? '';
+  toggle.hidden = false;
+  passwordForm.hidden = !user.canChangePassword;
+  element('google-password-settings').hidden = user.canChangePassword !== false;
+  toggle.onclick = () => {
+    settings.hidden = !settings.hidden;
+    toggle.setAttribute('aria-expanded', String(!settings.hidden));
+    if (!settings.hidden) displayName.focus();
+  };
+
+  function submitSettings(path, method, body) {
+    return request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  }
+
+  profileForm.onsubmit = async event => {
+    event.preventDefault();
+    event.submitter.disabled = true;
+    profileStatus.textContent = 'Saving…';
+    try {
+      const { user: updated } = await submitSettings('/api/account/profile', 'PATCH', { name: displayName.value, bio: bio.value });
+      showProfile(updated);
+      displayName.value = updated.name;
+      bio.value = updated.bio;
+      profileStatus.textContent = 'Profile saved.';
+    } catch (error) { profileStatus.textContent = error.message; }
+    finally { event.submitter.disabled = false; }
+  };
+
+  for (const field of [currentPassword, newPassword, confirmPassword]) {
+    field.addEventListener('invalid', () => field.setAttribute('aria-invalid', 'true'));
+    field.addEventListener('input', () => field.removeAttribute('aria-invalid'));
+  }
+  passwordForm.onsubmit = async event => {
+    event.preventDefault();
+    if (newPassword.value !== confirmPassword.value) {
+      confirmPassword.setAttribute('aria-invalid', 'true');
+      passwordStatus.textContent = 'The new passwords don’t match.';
+      confirmPassword.focus();
+      return;
+    }
+    event.submitter.disabled = true;
+    passwordStatus.textContent = 'Updating password…';
+    try {
+      await submitSettings('/api/account/password', 'POST', { currentPassword: currentPassword.value, newPassword: newPassword.value });
+      passwordForm.reset();
+      passwordStatus.textContent = 'Password changed. Other sessions have been signed out.';
+    } catch (error) {
+      passwordStatus.textContent = error.message;
+      if (error.field === 'currentPassword') currentPassword.setAttribute('aria-invalid', 'true');
+    } finally { event.submitter.disabled = false; }
+  };
+}
+
 try {
   const { enabled, user } = await request('/api/account');
   element('profile-message').textContent = user ? 'This is your space to manage your music.' : 'Sign in to view your profile.';
@@ -446,7 +521,8 @@ try {
   element('profile-releases').hidden = !user;
   element('profile-sign-in').hidden = Boolean(user);
   if (user) {
-    element('profile-title').textContent = 'Welcome, ' + (user.name || 'music lover') + '!';
+    showProfile(user);
+    connectProfileSettings(user);
     const profileLink = document.querySelector('.nav-links a[href="#publish"]');
     profileLink.href = '#profile';
     profileLink.textContent = 'Profile';
