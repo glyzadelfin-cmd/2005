@@ -136,6 +136,10 @@
     #music-search input, #publish-track input, #release-link { flex: 1 1 18rem; }
     #music-types { margin: 1.2rem 0; }
     #music-types button { border-radius: 2rem; font-weight: 600; font-size: .9rem; }
+    .recent-searches { margin: 1rem 0; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: .85rem; }
+    .recent-searches summary { cursor: pointer; font-weight: 700; }
+    .recent-searches .controls { margin: .7rem 0 0; }
+    .track-artwork { width: 3.25rem; height: 3.25rem; object-fit: cover; border-radius: .45rem; }
     .official-player { flex-basis: 100%; }
     .official-player iframe { display: block; width: 100%; height: auto; min-height: 200px; aspect-ratio: 16 / 9; border: 0; border-radius: .8rem; margin-bottom: .6rem; }
     #release-player { display: block; background: var(--background); }
@@ -252,6 +256,10 @@
           <input id="music-query" type="search" aria-label="Search for a song, artist, or album" placeholder="Song, artist, or album" maxlength="120">
           <button type="submit">Search</button>
         </form>
+        <details id="recent-searches" class="recent-searches" open hidden>
+          <summary>Recent searches</summary>
+          <div class="controls" id="recent-queries"></div>
+        </details>
         <div class="controls" id="music-types" role="group" aria-label="Result type">
           <button type="button" data-type="songs" aria-pressed="true">Songs</button>
           <button type="button" data-type="artists" aria-pressed="false">Artists</button>
@@ -609,7 +617,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=official-releases"></script>
+  <script type="module" src="./releases.js?v=opm-discovery"></script>
 </body>
 </html>
 
