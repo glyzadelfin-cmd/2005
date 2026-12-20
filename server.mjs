@@ -22,6 +22,69 @@ for (const file of ['index.html', 'studio-hero.jpg', 'releases.js']) {
 app.get('/health', (_req, res) => res.sendStatus(200));
 app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
+const youtubeChannels = new Map([
+  ['UCtOcDBKgyr-f50SgbMErFkQ', 'BINI'],
+  ['UC_hHN8w3v5AvhJ-krvylfiQ', 'BINI'],
+  ['UCPq0kgKjpNzryoNbRp5eUyQ', 'Cup of Joe'],
+  ['UCgz-JXAkpKjIli7OTg_QM5g', 'Cup of Joe'],
+  ['UCvZSH_P_BK9oWuku0uVACSw', 'Gloc-9'],
+  ['UCJP1ja0mfMvS5y_3V_PIaiw', 'Ben&Ben'],
+  ['UCw1TtxB5TZ09_Lnwp2vd11w', 'KASSA'],
+  ['UCwnkC6wZCJaQqo8eilq2AWQ', 'Eraserheads']
+]);
+const youtubeSearches = new Map();
+const youtubeVideoId = /^[\w-]{11}$/;
+
+async function youtubeSearch(query, key) {
+  const signal = AbortSignal.timeout(8000);
+  async function get(resource, params) {
+    const response = await fetch('https://www.googleapis.com/youtube/v3/' + resource + '?' + new URLSearchParams(params), {
+      signal, headers: { 'X-Goog-Api-Key': key }
+    });
+    if (!response.ok) throw Error('YouTube catalog lookup failed');
+    return (await response.json()).items;
+  }
+  const results = await get('search', {
+    part: 'snippet', q: query, type: 'video', videoCategoryId: '10',
+    videoEmbeddable: 'true', regionCode: 'PH', maxResults: '40'
+  });
+  const ids = results.filter(item => youtubeChannels.has(item.snippet.channelId))
+    .map(item => item.id.videoId).filter(id => youtubeVideoId.test(id));
+  if (!ids.length) return [];
+  const videos = await get('videos', { part: 'snippet,status,contentDetails', id: ids.join(',') });
+  return videos.filter(video => {
+    const { snippet, status, contentDetails } = video;
+    const region = contentDetails.regionRestriction;
+    return youtubeChannels.has(snippet.channelId) && status.embeddable && status.privacyStatus === 'public' &&
+      snippet.liveBroadcastContent === 'none' && contentDetails.licensedContent &&
+      !region?.blocked?.includes('PH') && (!region?.allowed || region.allowed.includes('PH')) &&
+      (/provided to youtube by/i.test(snippet.description) || /official (?:music|lyric) video|official audio/i.test(snippet.title)) &&
+      !/\b(?:remix(?:es)?|cover(?:ed)? by|karaoke|mashup|sped up|slowed|live performance|live at|instrumental|reaction|teaser)\b/i.test(snippet.title);
+  }).map(({ id, snippet }) => ({
+    title: snippet.title, artist: youtubeChannels.get(snippet.channelId), video: id
+  }));
+}
+
+app.get('/api/catalog/search', async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (!query || query.length > 120) return res.status(400).json({ error: 'Enter a search of up to 120 characters.' });
+  const key = process.env.YOUTUBE_API_KEY;
+  if (!key) return res.json({ connected: false, tracks: [] });
+  const normalized = query.toLowerCase().replace(/\s+/g, ' ');
+  let search = youtubeSearches.get(normalized);
+  if (!search || search.expires < Date.now()) {
+    if (youtubeSearches.size >= 100) youtubeSearches.delete(youtubeSearches.keys().next().value);
+    search = { expires: Date.now() + 10 * 60 * 1000, tracks: youtubeSearch(query, key) };
+    youtubeSearches.set(normalized, search);
+  }
+  try {
+    return res.json({ connected: true, tracks: await search.tracks });
+  } catch {
+    if (youtubeSearches.get(normalized) === search) youtubeSearches.delete(normalized);
+    return res.status(503).json({ error: 'Additional official releases are temporarily unavailable.' });
+  }
+});
+
 if (ready) {
   const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 4, connectionTimeoutMillis: 10000 });
   await pool.query(`CREATE TABLE IF NOT EXISTS original_songs (
