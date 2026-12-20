@@ -132,6 +132,7 @@
     .library-sign-in { padding: 1rem 1.2rem; margin-top: 1.5rem; border-left: 2px solid var(--orange); background: #121110; }
     .library-sign-in h3, .library-sign-in p { margin: 0; }
     .library-sign-in p { margin-top: .35rem; }
+    .library-sign-in .sign-in-placeholder:disabled { margin-top: .9rem; border-color: #a14f18; background: #322116; color: var(--orange); font-weight: 700; opacity: 1; }
     #spotify-search input, #publish-track input, #release-link { flex: 1 1 18rem; }
     #genres { margin: 1.2rem 0; }
     #genres button { border-radius: 2rem; font-weight: 600; font-size: .9rem; }
@@ -190,6 +191,7 @@
         <div class="library-sign-in">
           <h3>Sign in to access your library</h3>
           <p>Your playlists will appear here once you sign in. Sign-in is coming soon.</p>
+          <button type="button" class="sign-in-placeholder" title="Sign-in is not available yet" disabled>Sign in</button>
         </div>
         <div hidden>
         <form class="controls" id="create-playlist">
