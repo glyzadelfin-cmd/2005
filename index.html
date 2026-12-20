@@ -140,8 +140,8 @@
     .recent-searches summary { cursor: pointer; font-weight: 700; }
     .recent-searches .controls { margin: .7rem 0 0; }
     .track-artwork { width: 3.25rem; height: 3.25rem; object-fit: cover; border-radius: .45rem; }
-    .official-player { flex-basis: 100%; }
-    .official-player iframe { display: block; width: 100%; height: auto; min-height: 200px; aspect-ratio: 16 / 9; border: 0; border-radius: .8rem; margin-bottom: .6rem; }
+    .track-source { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border); border-radius: 50%; text-decoration: none; }
+    .track-source:hover { border-color: var(--orange); }
     #release-player { display: block; background: var(--background); }
     button:not(:disabled):hover { border-color: var(--orange); }
     @media (max-width: 680px) {
@@ -239,14 +239,8 @@
 
   <section class="library" id="community" aria-labelledby="community-title">
     <div class="panel">
-      <h2 id="community-title">Community Releases</h2>
+      <h2 id="community-title">Explore Songs</h2>
       <ul id="home-songs" aria-live="polite"><li>Loading releases…</li></ul>
-    </div>
-  </section>
-  <section class="library" id="official" aria-labelledby="official-title">
-    <div class="panel">
-      <h2 id="official-title">Official Releases</h2>
-      <ul id="official-tracks"></ul>
     </div>
   </section>
   <section class="library" id="search" aria-labelledby="browse-title" hidden>
@@ -543,7 +537,6 @@
       element('create-account-page').hidden = page !== 'create-account-page';
       element('home').hidden = page !== 'home';
       element('community').hidden = page !== 'home';
-      element('official').hidden = page !== 'home';
       element('search').hidden = page !== 'search';
       const library = element('my-library');
       if (page === 'profile') {
@@ -617,7 +610,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=opm-discovery"></script>
+  <script type="module" src="./releases.js?v=explore-mp3"></script>
 </body>
 </html>
 
