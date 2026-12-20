@@ -2,7 +2,7 @@ const element = id => document.getElementById(id);
 const form = element('upload-song');
 const status = element('upload-status');
 const accountStatus = element('sign-in-status');
-function connectAccountForm(accountForm, feedback, pending) {
+function connectAccountForm(accountForm, feedback, pending, registering = false) {
   accountForm.onsubmit = async event => {
   event.preventDefault();
   const fields = new FormData(accountForm);
@@ -14,6 +14,14 @@ function connectAccountForm(accountForm, feedback, pending) {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(Object.fromEntries(fields))
     });
+    if (registering) {
+      element('local-account').elements.username.value = String(fields.get('username')).trim().toLowerCase();
+      accountForm.reset();
+      accountStatus.textContent = 'Account created. Sign in with your new username and password.';
+      history.replaceState(null, '', '/');
+      location.hash = 'sign-in';
+      return;
+    }
     history.replaceState(null, '', '/#publish');
     location.reload();
   } catch (error) { feedback.textContent = error.message; }
@@ -21,7 +29,10 @@ function connectAccountForm(accountForm, feedback, pending) {
   };
 }
 connectAccountForm(element('local-account'), accountStatus, 'Signing in…');
-connectAccountForm(element('create-account'), element('create-account-status'), 'Creating your account…');
+connectAccountForm(element('create-account'), element('create-account-status'), 'Creating your account…', true);
+if (new URLSearchParams(location.search).get('registered') === '1') {
+  accountStatus.textContent = 'Account created. Sign in with your new username and password.';
+}
 
 async function request(path, options) {
   const response = await fetch(path, options);
