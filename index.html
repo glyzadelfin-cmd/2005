@@ -269,12 +269,17 @@
       <section class="panel" aria-labelledby="browse-title">
         <h2 id="browse-title">Search and browse</h2>
         <form class="controls" id="music-search" role="search">
-          <input id="music-query" type="search" aria-label="Search for a song or artist" placeholder="Song or artist" maxlength="120">
+          <input id="music-query" type="search" aria-label="Search for a song, artist, or album" placeholder="Song, artist, or album" maxlength="120">
           <button type="submit">Search</button>
         </form>
         <div class="controls" id="genres" role="group" aria-label="Browse by genre"></div>
+        <div class="controls" id="music-types" role="group" aria-label="Result type" hidden>
+          <button type="button" data-type="songs" aria-pressed="true">Songs</button>
+          <button type="button" data-type="artists" aria-pressed="false">Artists</button>
+          <button type="button" data-type="albums" aria-pressed="false">Albums</button>
+        </div>
         <p id="music-status" role="status"></p>
-        <ul id="music-results" aria-label="Playable songs"></ul>
+        <ul id="music-results" aria-label="Music results"></ul>
       </section>
   </section>
   <div id="library-home" hidden></div>
@@ -627,7 +632,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=music-search"></script>
+  <script type="module" src="./releases.js?v=artist-albums"></script>
 </body>
 </html>
 
