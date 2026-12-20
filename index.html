@@ -167,6 +167,8 @@
     .auth-register summary { cursor: pointer; color: var(--orange); font-weight: 700; }
     .auth-register form { margin-top: .85rem; }
     .auth-feedback { color: var(--muted); font-size: .85rem; margin: 0; }
+    .auth-form .password-visibility { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+    .auth-form .password-visibility input { width: 1rem; min-height: auto; margin: 0; accent-color: var(--orange); }
     .publish-heading { padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
     .publish-heading h2 { margin-bottom: .5rem; }
     .publish-heading p { margin: 0; color: var(--muted); line-height: 1.55; }
@@ -310,6 +312,7 @@
       <form class="auth-form" id="local-account" method="post" action="/api/local-account/login">
         <label>Username <input name="username" placeholder="Enter your username" autocomplete="username" maxlength="32" required></label>
         <label>Password <input name="password" placeholder="Enter your password" type="password" autocomplete="current-password" maxlength="128" required></label>
+        <label class="password-visibility"><input type="checkbox"> Show password</label>
         <button type="submit">Sign in</button>
         <p class="auth-feedback" style="text-align: center">New to 2005 Music? <a href="#create-account-page">Create an account</a></p>
         <p class="auth-feedback" id="sign-in-status" role="status"></p>
@@ -324,6 +327,7 @@
         <form class="auth-form" id="create-account" method="post" action="/api/local-account/register">
           <label>Choose a username <input name="username" autocomplete="username" maxlength="32" required></label>
           <label>Choose a password <input name="password" type="password" autocomplete="new-password" maxlength="128" required></label>
+          <label class="password-visibility"><input type="checkbox"> Show password</label>
           <p class="auth-feedback">Use 3–32 letters, numbers, underscores, or hyphens for your username and at least 12 characters for your password.</p>
           <button type="submit">Create account</button>
           <p class="auth-feedback" id="create-account-status" role="status"></p>
@@ -561,6 +565,15 @@
     showPage();
     selectGenre('Pop');
     render();
+  </script>
+  <script>
+    for (const toggle of document.querySelectorAll('.password-visibility input')) {
+      const password = toggle.form.elements.password;
+      const updateVisibility = () => { password.type = toggle.checked ? 'text' : 'password'; };
+      toggle.addEventListener('change', updateVisibility);
+      toggle.form.addEventListener('reset', () => setTimeout(updateVisibility, 0));
+      updateVisibility();
+    }
   </script>
   <script type="module" src="./releases.js"></script>
 </body>
