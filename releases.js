@@ -62,6 +62,56 @@ async function request(path, options) {
   return response.status === 204 ? null : response.json();
 }
 
+const miniPlayer = element('mini-player');
+const playingMedia = element('playing-media');
+let playbackTrigger;
+
+function clearPlayingMedia() {
+  playingMedia.querySelector('audio')?.pause();
+  playingMedia.replaceChildren();
+}
+
+element('close-player')?.addEventListener('click', () => {
+  clearPlayingMedia();
+  miniPlayer.hidden = true;
+  if (playbackTrigger?.isConnected && !playbackTrigger.closest('[hidden]')) playbackTrigger.focus();
+  playbackTrigger = null;
+});
+
+function trackPlayButton(title, artist, source, video = false) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'track-play';
+  button.textContent = '▶';
+  button.setAttribute('aria-label', 'Play ' + title + ' by ' + artist);
+  button.onclick = () => {
+    playbackTrigger = button;
+    const current = playingMedia.firstElementChild;
+    if (current?.getAttribute('src') === source) {
+      if (!video) current.play().catch(() => {});
+      return;
+    }
+    clearPlayingMedia();
+    element('playing-title').textContent = title;
+    element('playing-artist').textContent = artist;
+    const player = document.createElement(video ? 'iframe' : 'audio');
+    player.src = source;
+    if (video) {
+      player.title = title + ' by ' + artist;
+      player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      player.allowFullscreen = true;
+      player.referrerPolicy = 'strict-origin-when-cross-origin';
+    } else {
+      player.controls = true;
+      player.setAttribute('aria-label', title);
+    }
+    playingMedia.append(player);
+    miniPlayer.hidden = false;
+    if (!video) player.play().catch(() => {});
+  };
+  return button;
+}
+
 function songRow(song, editable, feedback) {
   const row = document.createElement('li');
   row.className = 'song-row';
@@ -74,13 +124,8 @@ function songRow(song, editable, feedback) {
   artist.className = 'song-artist';
   artist.textContent = song.artist;
   details.append(title, artist);
-  const player = document.createElement('audio');
-  player.controls = true;
-  player.preload = 'none';
-  player.setAttribute('aria-label', song.title);
-  player.style.maxWidth = '100%';
-  player.src = '/api/songs/' + song.id + '/audio';
-  row.append(details, player);
+  const source = '/api/songs/' + song.id + '/audio';
+  row.append(details, trackPlayButton(song.title, song.artist, source));
   if (editable) {
     const action = document.createElement('button');
     action.textContent = song.published ? 'Unpublish' : 'Publish';
@@ -98,7 +143,7 @@ function songRow(song, editable, feedback) {
     };
     const download = document.createElement('a');
     download.textContent = 'Download';
-    download.href = player.src;
+    download.href = source;
     download.download = song.title + '.mp3';
     row.append(action, download);
   }
@@ -170,40 +215,11 @@ function catalogRow(title, subtitle, action, select) {
   return row;
 }
 
-function closeOfficialPlayer() {
-  const player = document.querySelector('.official-player');
-  if (!player) return;
-  const button = player.parentElement.querySelector('.track-play');
-  player.remove();
-  button.setAttribute('aria-expanded', 'false');
-}
-
-window.addEventListener('hashchange', closeOfficialPlayer);
-
 function officialRows(releases, matchesTrack = () => true) {
   return releases.flatMap(release => release.tracks.filter(track => matchesTrack(track, release)).map(track => {
     const row = catalogRow(track.title, [release.artist, release.title, 'YouTube'].filter(Boolean).join(' · '));
-    const play = document.createElement('button');
-    play.type = 'button';
-    play.className = 'track-play';
-    play.textContent = '▶';
-    play.setAttribute('aria-label', 'Toggle player for ' + track.title + ' by ' + release.artist);
-    play.setAttribute('aria-expanded', 'false');
-    play.onclick = () => {
-      const alreadyOpen = play.getAttribute('aria-expanded') === 'true';
-      closeOfficialPlayer();
-      if (alreadyOpen) return;
-      const player = document.createElement('iframe');
-      player.className = 'official-player';
-      player.title = track.title + ' by ' + release.artist;
-      player.src = 'https://www.youtube-nocookie.com/embed/' + track.video + '?autoplay=1';
-      player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      player.allowFullscreen = true;
-      player.referrerPolicy = 'strict-origin-when-cross-origin';
-      row.append(player);
-      play.setAttribute('aria-expanded', 'true');
-    };
-    row.append(play);
+    row.append(trackPlayButton(track.title, release.artist,
+      'https://www.youtube-nocookie.com/embed/' + track.video + '?autoplay=1', true));
     const artwork = document.createElement('img');
     artwork.className = 'track-artwork';
     artwork.src = 'https://i.ytimg.com/vi/' + track.video + '/default.jpg';
