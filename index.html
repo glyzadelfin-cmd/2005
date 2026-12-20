@@ -307,11 +307,11 @@
   <section class="library auth-page" id="sign-in" aria-labelledby="sign-in-title" hidden>
     <div class="panel auth-card">
       <h2 id="sign-in-title">Sign in to 2005 Music</h2>
-      <p class="auth-feedback" style="margin: 0 0 1.1rem">New to 2005 Music? <a href="#create-account-page">Create an account</a></p>
       <form class="auth-form" id="local-account" method="post" action="/api/local-account/login">
         <label>Username <input name="username" placeholder="Enter your username" autocomplete="username" maxlength="32" required></label>
         <label>Password <input name="password" placeholder="Enter your password" type="password" autocomplete="current-password" maxlength="128" required></label>
         <button type="submit">Sign in</button>
+        <p class="auth-feedback" style="text-align: center">New to 2005 Music? <a href="#create-account-page">Create an account</a></p>
         <p class="auth-feedback" id="sign-in-status" role="status"></p>
       </form>
       <p class="auth-divider">or</p>
