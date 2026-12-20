@@ -542,17 +542,19 @@ async function prepareProfilePhoto(file) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
     throw Error('Choose a JPG, PNG or WebP photo up to 10 MB.');
   }
-  const bitmap = await createImageBitmap(file);
-  try {
-    const size = Math.min(bitmap.width, bitmap.height);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = Math.min(320, size);
-    const ctx = canvas.getContext('2d', { alpha: false });
-    ctx.fillStyle = '#151412';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bitmap, (bitmap.width - size) / 2, (bitmap.height - size) / 2, size, size, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', .82);
-  } finally { bitmap.close(); }
+  return createImageBitmap(file);
+}
+
+function cropProfilePhoto(bitmap, zoom, x, y) {
+  const side = Math.min(bitmap.width, bitmap.height);
+  const size = side / zoom;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = Math.min(320, side);
+  const ctx = canvas.getContext('2d', { alpha: false });
+  ctx.fillStyle = '#151412';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, (bitmap.width - size) * x, (bitmap.height - size) * y, size, size, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', .82);
 }
 
 function showProfile(user) {
@@ -580,10 +582,36 @@ function connectProfileSettings(user) {
   const previewBio = element('profile-preview-bio');
   const previewAvatar = element('profile-preview-avatar');
   const photoTrigger = element('profile-photo-trigger');
+  const cropControls = element('profile-photo-crop');
+  const zoom = element('photo-zoom');
+  const offsetX = element('photo-x');
+  const offsetY = element('photo-y');
   if (photoTrigger && photo) photoTrigger.onclick = () => photo.click();
   let savedPhoto = user.photo;
   let draftPhoto = null;
   let pendingPhoto;
+  let cropSource;
+  function clearCrop() {
+    cropSource?.close();
+    cropSource = null;
+    draftPhoto = null;
+    cropControls.hidden = true;
+  }
+  function updateCrop() {
+    if (!cropSource) return;
+    const scale = zoom.valueAsNumber;
+    offsetX.disabled = scale === 1 && cropSource.width <= cropSource.height;
+    offsetY.disabled = scale === 1 && cropSource.height <= cropSource.width;
+    draftPhoto = cropProfilePhoto(cropSource, scale, offsetX.valueAsNumber / 100, offsetY.valueAsNumber / 100);
+    renderPreview();
+  }
+  function resetCrop() {
+    zoom.value = '1';
+    offsetX.value = offsetY.value = '50';
+    updateCrop();
+  }
+  for (const slider of [zoom, offsetX, offsetY]) slider.addEventListener('input', updateCrop);
+  element('reset-photo-crop').onclick = resetCrop;
   function renderPreview() {
     const name = displayName.value.trim() || 'Display name';
     const about = bio.value.trim();
@@ -599,16 +627,20 @@ function connectProfileSettings(user) {
     renderPreview();
   }
   photo?.addEventListener('change', () => {
-    draftPhoto = null;
+    clearCrop();
+    renderPreview();
     profileStatus.textContent = '';
     const file = photo.files[0];
     const selection = file ? prepareProfilePhoto(file) : Promise.resolve(null);
     pendingPhoto = selection.then(prepared => {
-      if (photo.files[0] !== file) return;
-      draftPhoto = prepared;
-      renderPreview();
+      if (photo.files[0] !== file) { prepared?.close(); return; }
+      if (!prepared) return;
+      cropSource = prepared;
+      resetCrop();
+      cropControls.hidden = false;
     }).catch(() => {
       if (photo.files[0] !== file) return;
+      clearCrop();
       photo.value = '';
       profileStatus.textContent = 'Choose a readable JPG, PNG or WebP photo up to 10 MB.';
       renderPreview();
@@ -640,6 +672,7 @@ function connectProfileSettings(user) {
     event.submitter.disabled = true;
     if (photo) photo.disabled = true;
     if (photoTrigger) photoTrigger.disabled = true;
+    cropControls.disabled = true;
     profileStatus.textContent = 'Saving…';
     try {
       await pendingPhoto;
@@ -650,7 +683,7 @@ function connectProfileSettings(user) {
       displayName.value = updated.name;
       bio.value = updated.bio;
       savedPhoto = updated.photo;
-      draftPhoto = null;
+      clearCrop();
       if (photo) photo.value = '';
       if (previewName) renderPreview();
       profileStatus.textContent = 'Profile saved.';
@@ -659,6 +692,7 @@ function connectProfileSettings(user) {
       event.submitter.disabled = false;
       if (photo) photo.disabled = false;
       if (photoTrigger) photoTrigger.disabled = false;
+      cropControls.disabled = false;
     }
   };
 
