@@ -579,6 +579,8 @@ function connectProfileSettings(user) {
   const previewName = element('profile-preview-name');
   const previewBio = element('profile-preview-bio');
   const previewAvatar = element('profile-preview-avatar');
+  const photoTrigger = element('profile-photo-trigger');
+  if (photoTrigger && photo) photoTrigger.onclick = () => photo.click();
   let savedPhoto = user.photo;
   let draftPhoto = null;
   let pendingPhoto;
@@ -637,6 +639,7 @@ function connectProfileSettings(user) {
     event.preventDefault();
     event.submitter.disabled = true;
     if (photo) photo.disabled = true;
+    if (photoTrigger) photoTrigger.disabled = true;
     profileStatus.textContent = 'Saving…';
     try {
       await pendingPhoto;
@@ -655,6 +658,7 @@ function connectProfileSettings(user) {
     finally {
       event.submitter.disabled = false;
       if (photo) photo.disabled = false;
+      if (photoTrigger) photoTrigger.disabled = false;
     }
   };
 
