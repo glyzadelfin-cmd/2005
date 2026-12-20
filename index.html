@@ -243,6 +243,13 @@
       <ul id="home-songs" aria-live="polite"><li>Loading releases…</li></ul>
     </div>
   </section>
+  <section class="library" id="audius" aria-labelledby="audius-title">
+    <div class="panel">
+      <h2 id="audius-title">Discover on Audius</h2>
+      <p>Stream full tracks from artists on Audius.</p>
+      <ul id="audius-tracks" aria-live="polite"><li>Loading Audius tracks…</li></ul>
+    </div>
+  </section>
   <section class="library" id="featured" aria-labelledby="featured-title">
     <div class="panel">
       <h2 id="featured-title">Featured playlist</h2>
@@ -580,6 +587,7 @@
       element('home').hidden = page !== 'home';
       element('featured').hidden = page !== 'home';
       element('community').hidden = page !== 'home';
+      element('audius').hidden = page !== 'home';
       element('search').hidden = page !== 'search';
       const library = element('my-library');
       if (page === 'profile') {
