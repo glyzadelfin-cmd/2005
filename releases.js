@@ -107,6 +107,22 @@ function songRow(song, editable, feedback) {
 
 const officialReleases = [
   {
+    artist: 'Gloc-9', title: 'Matrikula', type: 'Album',
+    tracks: [{ title: 'Upuan (feat. Jeazell Grutas)', video: 'yvWVfYwpMD0' }]
+  },
+  {
+    artist: 'Ben&Ben', title: 'Pintig Ng Pasko', type: 'Compilation',
+    tracks: [{ title: 'Bibingka', video: 'AIRCTJREWKM' }]
+  },
+  {
+    artist: 'KASSA',
+    tracks: [{ title: 'Baha II (feat. Flow G)', video: 'wXeMbqEdJ_I' }]
+  },
+  {
+    artist: 'Eraserheads',
+    tracks: [{ title: 'Ang Huling El Bimbo', video: 'lajnSJZpI34' }]
+  },
+  {
     artist: 'BINI', title: 'Talaarawan', type: 'EP',
     tracks: [
       { title: 'Pantropiko', video: 'L4KvD79RwbM' },
@@ -156,7 +172,7 @@ function officialRows(releases, matchesTrack = () => true) {
     const title = release.artist + ' — ' + track.title;
     const player = document.createElement('div');
     player.className = 'official-player';
-    return catalogRow(track.title, [release.artist, release.title].filter(Boolean).join(' · '), 'Play', row => {
+    const row = catalogRow(track.title, [release.artist, release.title].filter(Boolean).join(' · '), 'Play', row => {
       document.querySelector('.official-player')?.remove();
       const frame = document.createElement('iframe');
       frame.title = title;
@@ -172,6 +188,13 @@ function officialRows(releases, matchesTrack = () => true) {
       player.replaceChildren(frame, source);
       row.append(player);
     });
+    const artwork = document.createElement('img');
+    artwork.className = 'track-artwork';
+    artwork.src = 'https://i.ytimg.com/vi/' + track.video + '/default.jpg';
+    artwork.alt = '';
+    artwork.loading = 'lazy';
+    row.prepend(artwork);
+    return row;
   }));
 }
 
@@ -184,8 +207,21 @@ if (searchForm && typeBar) {
   const queryField = element('music-query');
   const feedback = element('music-status');
   const results = element('music-results');
+  const recentPanel = element('recent-searches');
+  const recentList = element('recent-queries');
+  const historyKey = '2005-music-recent-searches';
+  let recent = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(historyKey) || '[]');
+    if (Array.isArray(saved)) recent = saved.filter(value => typeof value === 'string' && value.length <= 120).slice(0, 6);
+  } catch {}
   let query = '';
   let resultType = 'songs';
+  let lookup;
+  let additionalReleases = [];
+  let lookupPending = false;
+  let lookupFailed = false;
+  let viewingDetails = false;
 
   function normalize(text) {
     return text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -198,6 +234,7 @@ if (searchForm && typeBar) {
   }
 
   function showRelease(release, goBack) {
+    viewingDetails = true;
     results.replaceChildren(
       catalogRow(release.title, release.artist + ' · Selected tracks', 'Back', goBack),
       ...officialRows([release])
@@ -211,7 +248,8 @@ if (searchForm && typeBar) {
   }
 
   function showArtist(artist) {
-    const releases = officialReleases.filter(release => release.artist === artist);
+    viewingDetails = true;
+    const releases = [...officialReleases, ...additionalReleases].filter(release => release.artist === artist);
     results.replaceChildren(
       catalogRow(artist, 'Official releases', 'Back', renderSearch),
       ...albumRows(releases, () => showArtist(artist)),
@@ -221,20 +259,85 @@ if (searchForm && typeBar) {
   }
 
   function renderSearch() {
+    viewingDetails = false;
     for (const button of typeBar.children) {
       button.setAttribute('aria-pressed', String(button.dataset.type === resultType));
     }
     let rows;
     if (resultType === 'artists') {
-      const artists = [...new Set(officialReleases.filter(release => matches(release.artist)).map(release => release.artist))];
+      const artists = [...new Set([...officialReleases, ...additionalReleases]
+        .filter(release => matches(release.artist)).map(release => release.artist))];
       rows = artists.map(artist => catalogRow(artist, 'Official releases', 'View artist', () => showArtist(artist)));
     } else if (resultType === 'albums') {
       rows = albumRows(officialReleases.filter(release => matches(release.title, release.artist)), renderSearch);
     } else {
-      rows = officialRows(officialReleases, (track, release) => matches(track.title, release.artist, release.title));
+      rows = [
+        ...officialRows(officialReleases, (track, release) => matches(track.title, release.artist, release.title)),
+        ...officialRows(additionalReleases)
+      ];
     }
     results.replaceChildren(...rows);
-    feedback.textContent = rows.length ? '' : 'No official ' + resultType + ' found in the catalog.';
+    feedback.textContent = lookupPending && resultType !== 'albums' ? 'Looking for more official releases…'
+      : lookupFailed && resultType !== 'albums' ? 'Additional official releases are temporarily unavailable.'
+      : rows.length ? '' : 'No official ' + resultType + ' found in the catalog.';
+  }
+
+  function renderRecent() {
+    if (!recentPanel || !recentList) return;
+    recentPanel.hidden = !recent.length;
+    recentList.replaceChildren(...recent.map(value => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = value;
+      button.onclick = () => {
+        queryField.value = value;
+        search(value);
+      };
+      return button;
+    }));
+    if (!recent.length) return;
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.textContent = 'Clear';
+    clear.setAttribute('aria-label', 'Clear recent searches');
+    clear.onclick = () => {
+      recent = [];
+      try { localStorage.removeItem(historyKey); } catch {}
+      renderRecent();
+      queryField.focus();
+    };
+    recentList.append(clear);
+  }
+
+  async function search(value) {
+    lookup?.abort();
+    const controller = new AbortController();
+    lookup = controller;
+    query = value;
+    additionalReleases = [];
+    lookupFailed = false;
+    lookupPending = query.length >= 2;
+    if (query) {
+      recent = [query, ...recent.filter(value => value.toLowerCase() !== query.toLowerCase())].slice(0, 6);
+      try { localStorage.setItem(historyKey, JSON.stringify(recent)); } catch {}
+      renderRecent();
+    }
+    renderSearch();
+    if (!lookupPending) return;
+    try {
+      const { tracks } = await request('/api/catalog/search?' + new URLSearchParams({ q: query }), {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
+      });
+      if (controller.signal.aborted) return;
+      const known = new Set(officialReleases.flatMap(release => release.tracks.map(track => track.video)));
+      additionalReleases = tracks.filter(track => /^[\w-]{11}$/.test(track.video) && !known.has(track.video))
+        .map(track => ({ artist: track.artist, tracks: [track] }));
+    } catch {
+      if (controller.signal.aborted) return;
+      lookupFailed = true;
+    }
+    lookupPending = false;
+    if (!viewingDetails) renderSearch();
   }
 
   for (const button of typeBar.children) {
@@ -245,9 +348,9 @@ if (searchForm && typeBar) {
   }
   searchForm.onsubmit = event => {
     event.preventDefault();
-    query = queryField.value.trim();
-    renderSearch();
+    search(queryField.value.trim());
   };
+  renderRecent();
   renderSearch();
 }
 
