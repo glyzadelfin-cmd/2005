@@ -198,7 +198,7 @@
     .release-list h3 { margin: 0; font-size: 1rem; }
     .release-list li:last-child { border-bottom: 0; padding-bottom: .15rem; }
     @media (max-width: 540px) { .publish-form { grid-template-columns: minmax(0, 1fr); } .publish-submit { justify-self: stretch; } }
-    .playlist-layout { display: grid; grid-template-columns: minmax(12rem, .65fr) minmax(0, 1.35fr); align-items: start; gap: 1rem; margin-top: 1.45rem; }
+    .playlist-layout { display: grid; grid-template-columns: minmax(13rem, .7fr) minmax(0, 1.3fr); align-items: start; gap: 1rem; }
     .playlist-card { min-width: 0; padding: clamp(1rem, 3vw, 1.4rem); border: 1px solid var(--border); border-radius: .85rem; background: #151412; }
     .playlist-card h3 { margin: 0 0 .9rem; font-size: 1.03rem; }
     .playlist-card label { display: block; margin-bottom: .4rem; color: var(--muted); font-size: .85rem; font-weight: 650; }
@@ -210,7 +210,11 @@
     .playlist-sidebar-title h3 { margin: 0; }
     .playlist-add { display: inline-grid; place-items: center; min-width: 2.5rem; min-height: 2.5rem; padding: .3rem; border-radius: 50%; }
     .playlist-picker li { display: block; border: 0; padding: .25rem 0; }
-    .playlist-picker button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+    .playlist-picker li > button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+    #playlists { margin-top: .6rem; }
+    #playlists li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .4rem; }
+    #playlists li > button { min-width: 0; }
+    #playlists .song-menu summary { width: 2.35rem; height: 2.35rem; }
     .playlist-picker button[aria-pressed="true"] { color: var(--orange); background: #312217; border-color: #925124; }
     .playlist-dialog { width: min(28rem, calc(100% - 2rem)); max-height: 85vh; overflow: auto; padding: 1.2rem; border: 1px solid var(--border); border-radius: .9rem; color: var(--text); background: #1b1815; }
     .playlist-dialog::backdrop { background: #000a; }
@@ -337,9 +341,6 @@
       </section>
   </section>
   <section class="library" id="my-library" aria-label="Your playlist library" hidden>
-      <section class="panel" aria-labelledby="playlist-title">
-        <h2 id="playlist-title">My Library</h2>
-        <p>Your playlists are saved in this browser.</p>
         <div class="playlist-layout">
           <section class="playlist-card playlist-side" aria-labelledby="saved-playlists-title">
             <div class="playlist-sidebar-title">
@@ -364,7 +365,6 @@
           <p>Account sign-in and syncing are coming soon.</p>
           <button type="button" class="sign-in-placeholder" title="Sign-in is not available yet" disabled>Sign in</button>
         </div>
-      </section>
   </section>
   <section class="library" id="publish" aria-labelledby="publish-title" hidden>
     <div class="panel">
@@ -530,7 +530,7 @@
     <form class="playlist-create" id="create-playlist" hidden>
       <label for="playlist-name">Playlist name</label>
       <input id="playlist-name" maxlength="60" required>
-      <button type="submit">Create playlist</button>
+      <button type="submit" id="playlist-save-name">Create playlist</button>
     </form>
     <p id="playlist-dialog-status" role="status"></p>
     <a id="playlist-dialog-library" href="#my-library" hidden>Open My Library</a>
@@ -706,6 +706,7 @@
         if (showActive) button.setAttribute('aria-pressed', String(index === active));
         button.onclick = () => select(index);
         row.append(button);
+        if (showActive) row.append(playlistMenu(playlist, index));
         return row;
       });
     }
@@ -713,15 +714,55 @@
     const playlistDialog = element('playlist-dialog');
     const createPlaylistForm = element('create-playlist');
     let pendingTrack;
+    let renameIndex = -1;
+
+    function playlistMenu(playlist, index) {
+      const menu = document.createElement('details');
+      menu.className = 'song-menu';
+      const summary = document.createElement('summary');
+      summary.textContent = '⋯';
+      summary.setAttribute('aria-label', 'Manage playlist ' + playlist.name);
+      const actions = document.createElement('div');
+      actions.className = 'song-menu-actions';
+      const rename = document.createElement('button');
+      rename.type = 'button';
+      rename.textContent = 'Rename';
+      rename.onclick = () => {
+        menu.open = false;
+        openPlaylistDialog(null, index);
+      };
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'delete-song';
+      remove.textContent = 'Delete';
+      remove.onclick = () => {
+        menu.open = false;
+        if (!window.confirm('Delete the playlist “' + playlist.name + '”?')) return;
+        playlists.splice(index, 1);
+        active = active > index ? active - 1 : Math.min(active, playlists.length - 1);
+        save('Deleted ' + playlist.name + '.');
+        const next = element('playlists').children[active]?.firstElementChild ?? element('new-playlist');
+        next.focus();
+      };
+      actions.append(rename, remove);
+      menu.append(summary, actions);
+      return menu;
+    }
 
     function showPlaylistCreation() {
       createPlaylistForm.hidden = false;
-      element('playlist-dialog-title').textContent = 'Create playlist';
-      element('playlist-name').focus();
+      const renaming = renameIndex >= 0;
+      element('playlist-dialog-title').textContent = renaming ? 'Rename playlist' : 'Create playlist';
+      element('playlist-save-name').textContent = renaming ? 'Save name' : 'Create playlist';
+      const input = element('playlist-name');
+      if (renaming) input.value = playlists[renameIndex].name;
+      input.focus();
+      if (renaming) input.select();
     }
 
-    function openPlaylistDialog(track) {
+    function openPlaylistDialog(track, index = -1) {
       pendingTrack = track;
+      renameIndex = index;
       createPlaylistForm.reset();
       createPlaylistForm.hidden = true;
       element('playlist-dialog-status').textContent = '';
@@ -754,6 +795,13 @@
       const input = element('playlist-name');
       const name = input.value.trim();
       if (!name) { element('playlist-dialog-status').textContent = 'Enter a playlist name.'; return; }
+      if (renameIndex >= 0) {
+        playlists[renameIndex].name = name;
+        save('Playlist renamed to ' + name + '.');
+        playlistDialog.close();
+        element('playlists').children[renameIndex]?.firstElementChild?.focus();
+        return;
+      }
       active = playlists.push({ name, tracks: [] }) - 1;
       if (pendingTrack) {
         addToPlaylist(active);
