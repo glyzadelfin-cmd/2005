@@ -111,6 +111,7 @@ async function refresh(signedIn) {
   ]);
   for (const [target, songs, editable, empty] of [
     ['public-songs', publicSongs, false, 'No published songs yet.'],
+    ['home-songs', publicSongs.slice(0, 6), false, 'No community releases yet.'],
     ['my-songs', privateSongs, true, 'No releases yet.'],
     ['profile-released', privateSongs.filter(song => song.published), true, 'You haven’t released any songs yet.'],
     ['profile-drafts', privateSongs.filter(song => !song.published), true, 'No private drafts yet.'],
@@ -181,8 +182,13 @@ try {
     library.querySelector('p').textContent = 'Sign in to manage the songs you upload here. Playlists are stored in this browser.';
     if (user) form.hidden = element('my-releases').hidden = false;
     await refresh(Boolean(user));
+  } else {
+    element('home-songs').firstElementChild.textContent = 'Community releases are unavailable right now.';
   }
 } catch {
+  if (element('home-songs').textContent.includes('Loading releases')) {
+    element('home-songs').firstElementChild.textContent = 'Could not load community releases. Try refreshing.';
+  }
   status.textContent = 'Account or release services are unavailable. Try refreshing.';
   if (element('profile-message').textContent === 'Checking your account…') {
     element('profile-message').textContent = 'Could not load your profile. Try refreshing.';
