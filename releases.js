@@ -178,9 +178,9 @@ function officialRows(releases, matchesTrack = () => true) {
     source.href = 'https://www.youtube.com/watch?v=' + track.video;
     source.target = '_blank';
     source.rel = 'noopener';
-    source.textContent = '↗';
-    source.title = 'Open on YouTube';
-    source.setAttribute('aria-label', 'Open ' + track.title + ' by ' + release.artist + ' on YouTube');
+    source.textContent = '▶';
+    source.title = 'Play on YouTube';
+    source.setAttribute('aria-label', 'Play ' + track.title + ' by ' + release.artist + ' on YouTube');
     row.append(source);
     const artwork = document.createElement('img');
     artwork.className = 'track-artwork';
