@@ -1,0 +1,21 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(cta);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(cta);
+
+@theme inline {
+  --color-card: var(--surface, #1c1c1c);
+  --color-foreground: var(--text, #f5f2ee);
+  --color-muted-foreground: var(--muted, #c4bfba);
+  --color-border: var(--border, #414141);
+  --color-primary: var(--orange, #ff882e);
+  --color-primary-foreground: #18120e;
+  --font-serif: Barlow, system-ui, sans-serif;
+}
+
+#library-cta { margin-top: 1.25rem; }
+#library-cta .library-cta-link { color: #18120e; text-decoration: none; }
+#library-cta .library-cta-title {
+  margin: 0;
+  font: 800 clamp(2.2rem, 7vw, 3.75rem)/1.05 Barlow, system-ui, sans-serif;
+  letter-spacing: -.035em;
+}
