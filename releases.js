@@ -157,37 +157,31 @@ function catalogRow(title, subtitle, action, select) {
   const description = document.createElement('span');
   description.className = 'song-artist';
   description.textContent = subtitle;
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = action;
-  button.setAttribute('aria-label', action + ' · ' + title);
-  button.onclick = () => select(row);
   details.append(name, description);
-  row.append(details, button);
+  row.append(details);
+  if (select) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = action;
+    button.setAttribute('aria-label', action + ' · ' + title);
+    button.onclick = () => select(row);
+    row.append(button);
+  }
   return row;
 }
 
 function officialRows(releases, matchesTrack = () => true) {
   return releases.flatMap(release => release.tracks.filter(track => matchesTrack(track, release)).map(track => {
-    const title = release.artist + ' — ' + track.title;
-    const player = document.createElement('div');
-    player.className = 'official-player';
-    const row = catalogRow(track.title, [release.artist, release.title].filter(Boolean).join(' · '), 'Play', row => {
-      document.querySelector('.official-player')?.remove();
-      const frame = document.createElement('iframe');
-      frame.title = title;
-      frame.src = 'https://www.youtube-nocookie.com/embed/' + track.video + '?autoplay=1';
-      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      frame.allowFullscreen = true;
-      frame.referrerPolicy = 'strict-origin-when-cross-origin';
-      const source = document.createElement('a');
-      source.href = 'https://www.youtube.com/watch?v=' + track.video;
-      source.target = '_blank';
-      source.rel = 'noopener';
-      source.textContent = 'Official upload on YouTube';
-      player.replaceChildren(frame, source);
-      row.append(player);
-    });
+    const row = catalogRow(track.title, [release.artist, release.title, 'YouTube'].filter(Boolean).join(' · '));
+    const source = document.createElement('a');
+    source.className = 'track-source';
+    source.href = 'https://www.youtube.com/watch?v=' + track.video;
+    source.target = '_blank';
+    source.rel = 'noopener';
+    source.textContent = '↗';
+    source.title = 'Open on YouTube';
+    source.setAttribute('aria-label', 'Open ' + track.title + ' by ' + release.artist + ' on YouTube');
+    row.append(source);
     const artwork = document.createElement('img');
     artwork.className = 'track-artwork';
     artwork.src = 'https://i.ytimg.com/vi/' + track.video + '/default.jpg';
@@ -198,9 +192,7 @@ function officialRows(releases, matchesTrack = () => true) {
   }));
 }
 
-element('official-tracks')?.replaceChildren(...officialRows(officialReleases));
-window.addEventListener('hashchange', () => document.querySelector('.official-player')?.remove());
-
+let publishedSongs = [];
 const searchForm = element('music-search');
 const typeBar = element('music-types');
 if (searchForm && typeBar) {
@@ -251,7 +243,8 @@ if (searchForm && typeBar) {
     viewingDetails = true;
     const releases = [...officialReleases, ...additionalReleases].filter(release => release.artist === artist);
     results.replaceChildren(
-      catalogRow(artist, 'Official releases', 'Back', renderSearch),
+      catalogRow(artist, 'Releases', 'Back', renderSearch),
+      ...publishedSongs.filter(song => song.artist === artist).map(song => songRow(song)),
       ...albumRows(releases, () => showArtist(artist)),
       ...officialRows(releases)
     );
@@ -265,13 +258,14 @@ if (searchForm && typeBar) {
     }
     let rows;
     if (resultType === 'artists') {
-      const artists = [...new Set([...officialReleases, ...additionalReleases]
+      const artists = [...new Set([...publishedSongs, ...officialReleases, ...additionalReleases]
         .filter(release => matches(release.artist)).map(release => release.artist))];
-      rows = artists.map(artist => catalogRow(artist, 'Official releases', 'View artist', () => showArtist(artist)));
+      rows = artists.map(artist => catalogRow(artist, 'Artist', 'View artist', () => showArtist(artist)));
     } else if (resultType === 'albums') {
       rows = albumRows(officialReleases.filter(release => matches(release.title, release.artist)), renderSearch);
     } else {
       rows = [
+        ...publishedSongs.filter(song => matches(song.title, song.artist)).map(song => songRow(song)),
         ...officialRows(officialReleases, (track, release) => matches(track.title, release.artist, release.title)),
         ...officialRows(additionalReleases)
       ];
@@ -279,7 +273,7 @@ if (searchForm && typeBar) {
     results.replaceChildren(...rows);
     feedback.textContent = lookupPending && resultType !== 'albums' ? 'Looking for more official releases…'
       : lookupFailed && resultType !== 'albums' ? 'Additional official releases are temporarily unavailable.'
-      : rows.length ? '' : 'No official ' + resultType + ' found in the catalog.';
+      : rows.length ? '' : 'No ' + resultType + ' found in the catalog.';
   }
 
   function renderRecent() {
@@ -350,6 +344,9 @@ if (searchForm && typeBar) {
     event.preventDefault();
     search(queryField.value.trim());
   };
+  window.addEventListener('published-songs-updated', () => {
+    if (!viewingDetails) renderSearch();
+  });
   renderRecent();
   renderSearch();
 }
@@ -358,6 +355,8 @@ async function refresh(signedIn) {
   const [publicSongs, privateSongs] = await Promise.all([
     request('/api/songs'), signedIn ? request('/api/my-songs') : []
   ]);
+  publishedSongs = publicSongs;
+  window.dispatchEvent(new Event('published-songs-updated'));
   for (const [target, songs, editable, empty] of [
     ['public-songs', publicSongs, false, 'No published songs yet.'],
     ['home-songs', publicSongs.slice(0, 6), false, 'No community releases yet.'],
