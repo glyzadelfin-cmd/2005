@@ -157,7 +157,11 @@
   <section class="library" id="my-library" aria-label="Your playlist library" hidden>
       <section class="panel" aria-labelledby="playlist-title">
         <h2 id="playlist-title">My Library</h2>
-        <p>Save Spotify tracks here. Your playlists stay in this browser.</p>
+        <div class="library-sign-in">
+          <h3>Sign in to access your library</h3>
+          <p>Your playlists will appear here once you sign in. Sign-in is coming soon.</p>
+        </div>
+        <div hidden>
         <form class="controls" id="create-playlist">
           <input id="playlist-name" aria-label="New playlist name" placeholder="Playlist name" maxlength="60" required>
           <button type="submit">Create playlist</button>
@@ -172,6 +176,7 @@
         </form>
         <p id="playlist-status" role="status"></p>
         <ul id="playlist-tracks"></ul>
+        </div>
       </section>
   </section>
   </main>
