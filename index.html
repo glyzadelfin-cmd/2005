@@ -48,6 +48,8 @@
     .wordmark-text strong { font-size: 1.62rem; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: lining-nums tabular-nums; }
     .wordmark-text small { font-size: .59rem; font-weight: 800; letter-spacing: .28em; color: var(--orange); text-transform: uppercase; }
     .nav-links { display: flex; flex-wrap: wrap; gap: .15rem; }
+    .nav-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .45rem .9rem; margin-left: auto; }
+    .site-nav .sign-in-placeholder:disabled { padding: .55rem .85rem; border-color: #9a5626; background: #2a2019; color: var(--orange); font-size: .9rem; font-weight: 700; opacity: 1; }
     .nav-links a { display: inline-flex; align-items: center; gap: .5rem; }
     .site-nav .nav-links a:is(:hover, :focus-visible, [aria-current="page"]) { background: none; color: var(--orange); }
     .search-icon { position: relative; width: .8rem; height: .8rem; border: 2px solid currentColor; border-radius: 50%; margin-right: .15rem; }
@@ -120,10 +122,13 @@
 <body>
   <nav class="site-nav" aria-label="Main navigation">
     <a class="wordmark" href="#home" aria-label="2005 Music home"><span class="record" aria-hidden="true"><span class="label"></span></span><span class="wordmark-text"><strong>2005</strong><small>Music</small></span></a>
-    <div class="nav-links">
-      <a href="#home" aria-current="page">Home</a>
-      <a href="#search"><span class="search-icon" aria-hidden="true"></span>Search</a>
-      <a href="#my-library">My Library</a>
+    <div class="nav-actions">
+      <div class="nav-links">
+        <a href="#home" aria-current="page">Home</a>
+        <a href="#search"><span class="search-icon" aria-hidden="true"></span>Search</a>
+        <a href="#my-library">My Library</a>
+      </div>
+      <button type="button" class="sign-in-placeholder" title="Sign-in is not available yet" disabled>Sign in</button>
     </div>
   </nav>
   <main>
