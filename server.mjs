@@ -284,10 +284,25 @@ if (ready) {
       throw error;
     } finally { db.release(); }
   });
-  app.patch('/api/songs/:id', sameOrigin, account, validId, express.json({ limit: '1kb' }), async (req, res) => {
-    if (typeof req.body?.published !== 'boolean') return res.sendStatus(400);
-    const result = await pool.query('UPDATE original_songs SET published=$1 WHERE id=$2 AND owner_id=$3',
-      [req.body.published,req.params.id,req.user.id]);
+  app.patch('/api/songs/:id', sameOrigin, account, validId, express.json({ limit: '4kb' }), async (req, res) => {
+    const { published, title, artist } = req.body ?? {};
+    let result;
+    if (typeof published === 'boolean') {
+      result = await pool.query('UPDATE original_songs SET published=$1 WHERE id=$2 AND owner_id=$3',
+        [published, req.params.id, req.user.id]);
+    } else {
+      const name = typeof title === 'string' ? title.trim() : '';
+      const credit = typeof artist === 'string' ? artist.trim() : '';
+      if (!name || name.length > 120 || !credit || credit.length > 100 || /[\x00-\x1f\x7f]/.test(name + credit)) {
+        return res.status(400).json({ error: 'Enter a song title up to 120 characters and an artist name up to 100 characters.' });
+      }
+      result = await pool.query('UPDATE original_songs SET title=$1,artist=$2 WHERE id=$3 AND owner_id=$4',
+        [name, credit, req.params.id, req.user.id]);
+    }
+    res.sendStatus(result.rowCount ? 204 : 404);
+  });
+  app.delete('/api/songs/:id', sameOrigin, account, validId, async (req, res) => {
+    const result = await pool.query('DELETE FROM original_songs WHERE id=$1 AND owner_id=$2', [req.params.id, req.user.id]);
     res.sendStatus(result.rowCount ? 204 : 404);
   });
   app.get('/api/songs/:id/audio', validId, async (req, res) => {
