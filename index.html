@@ -120,6 +120,7 @@
     .nav-links a { font-size: .92rem; font-weight: 600; }
     .hero { min-height: clamp(26rem, 61svh, 42rem); border-bottom: 1px solid #483225; }
     .hero::before { opacity: .38; }
+    .hero-content { width: 100%; }
     h1 { font-family: Barlow, system-ui, sans-serif; font-size: clamp(3.15rem, 7.4vw, 8.25rem); font-weight: 800; line-height: .91; letter-spacing: -.045em; }
     .intro { line-height: 1.65; }
     .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
@@ -144,8 +145,11 @@
     .mini-player { position: fixed; z-index: 20; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); width: min(22rem, calc(100% - 2rem)); padding: .85rem; border: 1px solid var(--border); border-radius: 1rem; background: #1c1916; box-shadow: 0 .6rem 2rem #0009; }
     .mini-player-header { display: flex; align-items: center; gap: .75rem; margin-bottom: .7rem; }
     .mini-player-close { flex: 0 0 auto; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; font-size: 1.4rem; }
-    .mini-player audio, .mini-player iframe { display: block; width: 100%; }
-    .mini-player iframe { aspect-ratio: 16 / 9; min-height: 200px; border: 0; border-radius: .55rem; }
+    .mini-player audio { display: block; width: 100%; }
+    .hero-actions .mini-player { position: static; width: min(22rem, 50%); margin-inline-start: auto; }
+    @media (max-width: 640px) {
+      .hero-actions .mini-player { width: min(22rem, 100%); margin-inline-start: 0; }
+    }
     #release-player { display: block; background: var(--background); }
     button:not(:disabled):hover { border-color: var(--orange); }
     @media (max-width: 680px) {
@@ -231,10 +235,10 @@
   </nav>
   <main>
   <section class="hero" id="home" aria-labelledby="hero-title">
-    <div>
+    <div class="hero-content">
       <h1 id="hero-title">Find your <span>next favorite.</span></h1>
       <p class="intro">Discover new sounds and keep the tracks you love in one place.</p>
-      <div class="hero-actions">
+      <div class="hero-actions" id="hero-actions">
         <a class="library-link" href="#search">Explore music</a>
         <a class="library-link hero-secondary" href="#my-library">Open My Library</a>
       </div>
@@ -393,6 +397,7 @@
     <div id="profile-library" style="margin-top: 1rem"></div>
   </section>
   </main>
+  <div id="floating-player">
   <aside id="mini-player" class="mini-player" aria-label="Now playing" hidden>
     <div class="mini-player-header">
       <div class="song-details" aria-live="polite">
@@ -403,6 +408,7 @@
     </div>
     <div id="playing-media"></div>
   </aside>
+  </div>
   <footer class="site-footer">
     <div class="footer-grid">
       <div class="footer-about">
@@ -550,6 +556,12 @@
       element('profile').hidden = page !== 'profile';
       element('create-account-page').hidden = page !== 'create-account-page';
       element('home').hidden = page !== 'home';
+      const miniPlayer = element('mini-player');
+      const playerDock = element(page === 'home' ? 'hero-actions' : 'floating-player');
+      if (miniPlayer.parentElement !== playerDock) {
+        if (playerDock.moveBefore) playerDock.moveBefore(miniPlayer, null);
+        else playerDock.append(miniPlayer);
+      }
       element('community').hidden = page !== 'home';
       element('search').hidden = page !== 'search';
       const library = element('my-library');
@@ -624,7 +636,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=mini-player"></script>
+  <script type="module" src="./releases.js?v=hero-audio-player"></script>
 </body>
 </html>
 
