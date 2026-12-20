@@ -9,7 +9,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; }
     .hero {
-      min-height: 100svh;
+      min-height: 68svh;
       display: grid;
       grid-template-columns: 1.05fr 1fr;
       align-items: center;
@@ -38,9 +38,23 @@
       font-weight: 850; font-size: clamp(1.2rem, 3vw, 3rem); letter-spacing: -.08em;
       transform: rotate(-14deg);
     }
+    .library { max-width: 76rem; margin: auto; padding: 3rem clamp(1rem, 6vw, 5rem) 5rem; }
+    .library h2 { font-size: 2rem; margin: 0 0 1rem; }
+    .columns { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2rem; }
+    .panel { padding: 1.25rem; background: #241c29; border: 1px solid #513950; border-radius: 1rem; min-width: 0; }
+    .controls { display: flex; flex-wrap: wrap; gap: .6rem; margin: .75rem 0; }
+    button, input, select { font: inherit; padding: .55rem .75rem; border: 1px solid #926a83; border-radius: .5rem; color: inherit; background: #302435; }
+    button { cursor: pointer; }
+    button[aria-pressed="true"], button[type="submit"] { background: #ffb27f; color: #271522; }
+    button:disabled { opacity: .6; cursor: default; }
+    input, select { max-width: 100%; }
+    ul { margin: 0; padding: 0; list-style: none; }
+    li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem 0; border-bottom: 1px solid #513950; }
+    small, #playlist-status { color: #dfcdd9; }
     @media (max-width: 680px) {
       .hero { grid-template-columns: 1fr; align-content: center; }
       .record { width: min(78vw, 24rem); }
+      .columns { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -53,5 +67,113 @@
     </div>
     <div class="record" aria-hidden="true"><div class="label">2005</div></div>
   </main>
+  <section class="library" aria-label="Music library">
+    <div class="columns">
+      <section class="panel" aria-labelledby="browse-title">
+        <h2 id="browse-title">Browse by genre</h2>
+        <div class="controls" id="genres" aria-label="Filter tracks by genre"></div>
+        <ul id="tracks"></ul>
+      </section>
+      <section class="panel" aria-labelledby="playlist-title">
+        <h2 id="playlist-title">Your playlists</h2>
+        <form class="controls" id="create-playlist">
+          <input id="playlist-name" aria-label="New playlist name" placeholder="Playlist name" maxlength="60" required>
+          <button type="submit">Create playlist</button>
+        </form>
+        <label for="playlists" id="playlist-label" hidden>Active playlist</label>
+        <select id="playlists" hidden></select>
+        <p id="playlist-status" role="status">Create a playlist to start adding tracks.</p>
+        <ul id="playlist-tracks"></ul>
+      </section>
+    </div>
+  </section>
+  <script>
+    const catalog = [
+      ['Levitating', 'Dua Lipa', 'Pop'], ['Blinding Lights', 'The Weeknd', 'Pop'],
+      ['Everlong', 'Foo Fighters', 'Rock'], ['Dreams', 'Fleetwood Mac', 'Rock'],
+      ['Alright', 'Kendrick Lamar', 'Hip-Hop'], ['Electric Relaxation', 'A Tribe Called Quest', 'Hip-Hop'],
+      ['Good Days', 'SZA', 'R&B'], ['Get You', 'Daniel Caesar', 'R&B'],
+      ['One More Time', 'Daft Punk', 'Electronic'], ['Midnight City', 'M83', 'Electronic'],
+      ['So What', 'Miles Davis', 'Jazz'], ['Take Five', 'The Dave Brubeck Quartet', 'Jazz']
+    ];
+    const element = id => document.getElementById(id);
+    const storageKey = '2005-music-playlists-v1';
+    let playlists = [];
+    try { playlists = JSON.parse(localStorage.getItem(storageKey)) ?? []; } catch {}
+    let active = playlists.length ? 0 : -1;
+    let genre = 'All';
+
+    function save(message) {
+      try { localStorage.setItem(storageKey, JSON.stringify(playlists)); }
+      catch { message += ' Browser storage is unavailable. Changes will last for this session.'; }
+      render();
+      element('playlist-status').textContent = message;
+    }
+
+    function trackRow(index, action, handler, disabled = false) {
+      const [title, artist, category] = catalog[index];
+      const row = document.createElement('li');
+      const info = document.createElement('div');
+      const details = document.createElement('small');
+      details.textContent = `${artist} · ${category}`;
+      info.append(title, document.createElement('br'), details);
+      const button = document.createElement('button');
+      button.textContent = action;
+      button.setAttribute('aria-label', `${action}: ${title}`);
+      button.disabled = disabled;
+      button.onclick = handler;
+      row.append(info, button);
+      return row;
+    }
+
+    function render() {
+      const current = playlists[active];
+      const picker = element('playlists');
+      picker.hidden = element('playlist-label').hidden = !current;
+      picker.replaceChildren(...playlists.map((playlist, index) => new Option(playlist.name, index)));
+      if (current) picker.value = active;
+      for (const button of element('genres').children) {
+        button.setAttribute('aria-pressed', String(button.textContent === genre));
+      }
+      const visible = catalog.flatMap((track, index) => {
+        if (genre !== 'All' && track[2] !== genre) return [];
+        const added = current?.tracks.includes(index);
+        return [trackRow(index, added ? 'Added' : 'Add', () => {
+          current.tracks.push(index);
+          save(`Added ${track[0]} to ${current.name}.`);
+        }, !current || added)];
+      });
+      element('tracks').replaceChildren(...visible);
+      element('playlist-tracks').replaceChildren(...(current?.tracks ?? []).map(index =>
+        trackRow(index, 'Remove', () => {
+          current.tracks = current.tracks.filter(track => track !== index);
+          save(`Removed ${catalog[index][0]} from ${current.name}.`);
+        })
+      ));
+    }
+
+    for (const category of ['All', ...new Set(catalog.map(track => track[2]))]) {
+      const button = document.createElement('button');
+      button.textContent = category;
+      button.onclick = () => { genre = category; render(); };
+      element('genres').append(button);
+    }
+    element('create-playlist').onsubmit = event => {
+      event.preventDefault();
+      const input = element('playlist-name');
+      const name = input.value.trim();
+      if (!name) { element('playlist-status').textContent = 'Enter a playlist name.'; return; }
+      active = playlists.push({ name, tracks: [] }) - 1;
+      input.value = '';
+      save(`Created ${name}. Choose tracks to add.`);
+    };
+    element('playlists').onchange = event => {
+      active = Number(event.target.value);
+      render();
+      element('playlist-status').textContent = `Editing ${playlists[active].name}.`;
+    };
+    render();
+    if (active >= 0) element('playlist-status').textContent = `Editing ${playlists[active].name}.`;
+  </script>
 </body>
 </html>
