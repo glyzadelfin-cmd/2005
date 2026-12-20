@@ -105,17 +105,20 @@ function songRow(song, editable, feedback, audioSource = '/api/songs/' + song.id
   return row;
 }
 
-const audiusApi = 'https://api.audius.co/v1/tracks';
+const audiusApi = 'https://api.audius.co/v1';
+const audiusId = /^[a-z0-9]+$/i;
 
-async function getAudiusTracks(path, signal) {
-  const { data } = await request(audiusApi + path, { signal });
-  return data.filter(track => track.is_streamable && !track.is_stream_gated &&
-    /^[a-z0-9]+$/i.test(track.id) && track.title && track.user?.name &&
+function originalAudiusTracks(tracks) {
+  return tracks.filter(track => track.is_streamable && !track.is_stream_gated &&
+    track.user?.is_verified && !track.remix_of?.tracks?.length &&
+    !track.cover_original_song_title && !track.cover_original_artist &&
+    !/\([^)]*\b(?:remix|cover|stem drop)\b[^)]*\)$/i.test(track.title) &&
+    audiusId.test(track.id) && track.title && track.user.name &&
     /^\/[a-z0-9_@.-]+\/[a-z0-9_.-]+$/i.test(track.permalink));
 }
 
 function audiusRow(track) {
-  const row = songRow({ title: track.title, artist: track.user.name }, false, null, audiusApi + '/' + track.id + '/stream');
+  const row = songRow({ title: track.title, artist: track.user.name }, false, null, audiusApi + '/tracks/' + track.id + '/stream');
   const source = document.createElement('a');
   source.href = 'https://audius.co' + track.permalink;
   source.target = '_blank';
@@ -130,7 +133,8 @@ async function loadAudiusTracks() {
   const list = element('audius-tracks');
   if (!list) return;
   try {
-    const tracks = await getAudiusTracks('/trending?limit=20', AbortSignal.timeout(10000));
+    const { data } = await request(audiusApi + '/tracks/trending?limit=30', { signal: AbortSignal.timeout(10000) });
+    const tracks = originalAudiusTracks(data);
     if (!tracks.length) {
       list.firstElementChild.textContent = 'No free-to-stream Audius tracks are available right now.';
       return;
@@ -144,7 +148,7 @@ async function loadAudiusTracks() {
 loadAudiusTracks();
 
 const searchForm = element('music-search');
-if (searchForm) {
+if (searchForm && element('music-types')) {
   const genres = {
     Trending: '/trending?limit=30',
     Pop: '/trending?limit=30&genre=Pop',
@@ -157,37 +161,117 @@ if (searchForm) {
   };
   const queryField = element('music-query');
   const genreBar = element('genres');
+  const typeBar = element('music-types');
   const feedback = element('music-status');
   const results = element('music-results');
   let activeRequest;
+  let resultType = 'songs';
+  let searchResults;
+  let searchNotice = '';
 
-  async function browse(query, genre = 'Trending') {
+  function startRequest() {
     activeRequest?.abort();
     const controller = new AbortController();
     activeRequest = controller;
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
+    return { controller, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]) };
+  }
+
+  function collectionRow(title, subtitle, action, open) {
+    const row = document.createElement('li');
+    row.className = 'song-row';
+    const details = document.createElement('div');
+    details.className = 'song-details';
+    const name = document.createElement('strong');
+    name.className = 'song-title';
+    name.textContent = title;
+    const description = document.createElement('span');
+    description.className = 'song-artist';
+    description.textContent = subtitle;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = action;
+    button.setAttribute('aria-label', action + ' · ' + title);
+    button.onclick = open;
+    details.append(name, description);
+    row.append(details, button);
+    return row;
+  }
+
+  function albumRows(albums, goBack) {
+    return albums.filter(album => album.is_album && album.user?.is_verified && audiusId.test(album.id))
+      .map(album => collectionRow(album.playlist_name, album.user.name, 'View album', () =>
+        openCollection(album.playlist_name, '/playlists/' + album.id + '/tracks', '', goBack)));
+  }
+
+  async function openCollection(title, trackPath, albumPath, goBack) {
+    const { controller, signal } = startRequest();
+    const header = collectionRow(title, '', 'Back to results', () => {
+      activeRequest.abort();
+      goBack();
+    });
+    results.replaceChildren(header);
+    feedback.textContent = 'Loading ' + title + '…';
+    const [tracks, albums] = await Promise.allSettled([
+      request(audiusApi + trackPath, { signal }),
+      albumPath ? request(audiusApi + albumPath, { signal }) : { data: [] }
+    ]);
+    if (controller.signal.aborted) return;
+    const songs = originalAudiusTracks(tracks.value?.data ?? []).map(audiusRow);
+    const collections = albumRows(albums.value?.data ?? [], () => openCollection(title, trackPath, albumPath, goBack));
+    results.append(...songs, ...collections);
+    feedback.textContent = tracks.status === 'rejected' || albums.status === 'rejected'
+      ? 'Some releases could not load. Try again.'
+      : songs.length || collections.length ? '' : 'No eligible releases found.';
+  }
+
+  function renderSearch() {
+    if (!searchResults) return;
+    for (const button of typeBar.children) {
+      button.setAttribute('aria-pressed', String(button.dataset.type === resultType));
+    }
+    const rows = searchResults[resultType];
+    results.replaceChildren(...rows);
+    const noun = resultType === 'songs' ? 'song' : resultType === 'artists' ? 'artist' : 'album';
+    feedback.textContent = (rows.length ? rows.length + ' ' + noun + (rows.length === 1 ? '.' : 's.')
+      : 'No ' + noun + 's found.') + searchNotice;
+  }
+
+  async function browse(query, genre = 'Trending') {
+    const { controller, signal } = startRequest();
+    searchResults = null;
+    typeBar.hidden = !query;
     for (const button of genreBar.children) {
       button.setAttribute('aria-pressed', String(!query && button.textContent === genre));
     }
     results.replaceChildren();
-    feedback.textContent = 'Loading tracks…';
-    const path = query ? '/search?' + new URLSearchParams({ query, limit: '30' }) : genres[genre];
+    feedback.textContent = 'Loading music…';
+    const path = query ? '/search/full?' + new URLSearchParams({ query, limit: '30' }) : '/tracks' + genres[genre];
     const [audius, community] = await Promise.allSettled([
-      getAudiusTracks(path, signal),
+      request(audiusApi + path, { signal }),
       query ? request('/api/songs', { signal }) : []
     ]);
     if (controller.signal.aborted) return;
     const needle = query.toLowerCase();
     const local = (community.value ?? []).filter(song =>
       song.title.toLowerCase().includes(needle) || song.artist.toLowerCase().includes(needle));
-    const rows = [...local.map(song => songRow(song)), ...(audius.value ?? []).map(audiusRow)];
-    results.replaceChildren(...rows);
+    const data = audius.value?.data;
+    const rows = [...local.map(song => songRow(song)), ...originalAudiusTracks((query ? data?.tracks : data) ?? []).map(audiusRow)];
     const unavailable = [audius.status === 'rejected' && 'Audius', community.status === 'rejected' && '2005 Music'].filter(Boolean);
-    const count = rows.length;
-    feedback.textContent = [
-      count ? `${count} playable ${count === 1 ? 'track' : 'tracks'}.` : 'No playable tracks found.',
-      unavailable.length ? unavailable.join(' and ') + ' could not load. Try again.' : ''
-    ].filter(Boolean).join(' ');
+    searchNotice = unavailable.length ? ' ' + unavailable.join(' and ') + ' could not load. Try again.' : '';
+    if (!query) {
+      results.replaceChildren(...rows);
+      feedback.textContent = (rows.length ? '' : 'No eligible tracks found.') + searchNotice;
+      return;
+    }
+    searchResults = {
+      songs: rows,
+      artists: (data?.users ?? []).filter(artist => artist.is_verified && audiusId.test(artist.id)).map(artist =>
+        collectionRow(artist.name, 'Verified on Audius', 'View artist', () =>
+          openCollection(artist.name, '/users/' + artist.id + '/tracks?limit=50',
+            '/users/' + artist.id + '/albums?limit=50', renderSearch))),
+      albums: albumRows(data?.albums ?? [], renderSearch)
+    };
+    renderSearch();
   }
 
   function selectGenre(genre) {
@@ -205,6 +289,14 @@ if (searchForm) {
   }
   for (const card of document.querySelectorAll('.genre-card')) {
     card.addEventListener('click', () => selectGenre(card.dataset.genre));
+  }
+  for (const button of typeBar.children) {
+    button.onclick = () => {
+      resultType = button.dataset.type;
+      activeRequest?.abort();
+      if (searchResults) renderSearch();
+      else browse(queryField.value.trim());
+    };
   }
   searchForm.onsubmit = event => {
     event.preventDefault();
