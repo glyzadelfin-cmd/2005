@@ -8,6 +8,11 @@
     :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #141118; color: #fff7ed; }
     * { box-sizing: border-box; }
     body { margin: 0; }
+    .site-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1.5rem; padding: .7rem clamp(1rem, 6vw, 5rem); background: #1c1620; border-bottom: 1px solid #513950; }
+    .site-nav a { display: inline-block; padding: .55rem .65rem; border-radius: .45rem; color: #fff7ed; text-decoration: none; }
+    .site-nav a:hover, .site-nav a:focus-visible { background: #43243c; }
+    .site-nav .wordmark { color: #ffb27f; font-weight: 800; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: .15rem; }
     .hero {
       min-height: 68svh;
       display: grid;
@@ -60,27 +65,40 @@
   </style>
 </head>
 <body>
-  <main class="hero" aria-labelledby="hero-title">
+  <nav class="site-nav" aria-label="Main navigation">
+    <a class="wordmark" href="#home">2005 Music</a>
+    <div class="nav-links">
+      <a href="#home">Home</a>
+      <a href="#search">Search</a>
+      <a href="#my-library">My Library</a>
+    </div>
+  </nav>
+  <main>
+  <section class="hero" id="home" aria-labelledby="hero-title">
     <div>
       <p class="brand">2005 Music</p>
       <h1 id="hero-title">Find your<br>next favorite.</h1>
       <p class="intro">Discover new sounds and keep the tracks you love in one place.</p>
     </div>
     <div class="record" aria-hidden="true"><div class="label">2005</div></div>
-  </main>
+  </section>
 
   <section class="library" aria-label="Spotify music library">
     <div class="columns">
-      <section class="panel" aria-labelledby="browse-title">
-        <h2 id="browse-title">Browse Spotify by genre</h2>
+      <section class="panel" id="search" aria-labelledby="browse-title">
+        <h2 id="browse-title">Search and browse</h2>
+        <form class="controls" id="spotify-search">
+          <input id="spotify-query" type="search" aria-label="Search for a song or artist" placeholder="Song or artist" required>
+          <button type="submit">Search Spotify</button>
+        </form>
         <div class="controls" id="genres" role="group" aria-label="Spotify genres"></div>
         <iframe id="spotify-player" title="Spotify playlist" height="420"
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
           style="width:100%;border:0;border-radius:12px"></iframe>
         <p><a id="open-spotify" target="_blank" rel="noopener">Open playlist in Spotify</a></p>
       </section>
-      <section class="panel" aria-labelledby="playlist-title">
-        <h2 id="playlist-title">Your playlists</h2>
+      <section class="panel" id="my-library" aria-labelledby="playlist-title">
+        <h2 id="playlist-title">My Library</h2>
         <p>Save Spotify tracks here. Your playlists stay in this browser.</p>
         <form class="controls" id="create-playlist">
           <input id="playlist-name" aria-label="New playlist name" placeholder="Playlist name" maxlength="60" required>
@@ -99,6 +117,7 @@
       </section>
     </div>
   </section>
+  </main>
   <script>
     const genres = {
       Pop: ['Today’s Top Hits', '37i9dQZF1DXcBWIGoYBM5M'],
@@ -240,6 +259,13 @@
       save('Spotify track added.');
     };
     element('playlists').onchange = event => { active = Number(event.target.value); render(); };
+    element('spotify-search').onsubmit = event => {
+      event.preventDefault();
+      const input = element('spotify-query');
+      const query = input.value.trim();
+      if (!query) { input.focus(); return; }
+      window.open(spotify + '/search/' + encodeURIComponent(query), '_blank', 'noopener');
+    };
     selectGenre('Pop');
     render();
   </script>
