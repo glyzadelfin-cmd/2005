@@ -142,13 +142,16 @@
     .recent-searches .controls { margin: .7rem 0 0; }
     .track-artwork { width: 3.25rem; height: 3.25rem; object-fit: cover; border-radius: .45rem; }
     .track-play { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--border); border-radius: 50%; color: var(--orange); background: transparent; }
-    .mini-player { position: fixed; z-index: 20; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); width: min(22rem, calc(100% - 2rem)); padding: .85rem; border: 1px solid var(--border); border-radius: 1rem; background: #1c1916; box-shadow: 0 .6rem 2rem #0009; }
-    .mini-player-header { display: flex; align-items: center; gap: .75rem; margin-bottom: .7rem; }
-    .mini-player-close { flex: 0 0 auto; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; font-size: 1.4rem; }
-    .mini-player audio { display: block; width: 100%; }
-    .hero-actions .mini-player { position: static; width: min(22rem, 50%); margin-inline-start: auto; }
+    .mini-player { position: fixed; z-index: 20; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); width: min(28rem, calc(100% - 2rem)); }
+    .mini-player:not([hidden]) { display: grid; grid-template-columns: minmax(3.5rem, 1fr) minmax(8.5rem, 2fr) auto; align-items: center; gap: .45rem; }
+    .mini-player .song-details { min-width: 0; padding-inline: .25rem; text-shadow: 0 1px 5px #000; }
+    .mini-player .song-title, .mini-player .song-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mini-player .song-title { font-size: 1rem; }
+    .mini-player-close { width: 2.25rem; height: 2.25rem; padding: 0; border-radius: 50%; font-size: 1.25rem; }
+    .mini-player audio { display: block; width: 100%; height: 2.25rem; }
+    .hero-actions .mini-player { position: static; width: min(28rem, 55%); margin-inline-start: auto; }
     @media (max-width: 640px) {
-      .hero-actions .mini-player { width: min(22rem, 100%); margin-inline-start: 0; }
+      .hero-actions .mini-player { width: min(28rem, 100%); margin-inline-start: 0; }
     }
     #release-player { display: block; background: var(--background); }
     button:not(:disabled):hover { border-color: var(--orange); }
@@ -399,14 +402,12 @@
   </main>
   <div id="floating-player">
   <aside id="mini-player" class="mini-player" aria-label="Now playing" hidden>
-    <div class="mini-player-header">
-      <div class="song-details" aria-live="polite">
-        <strong id="playing-title" class="song-title"></strong>
-        <span id="playing-artist" class="song-artist"></span>
-      </div>
-      <button id="close-player" class="mini-player-close" type="button" aria-label="Stop playback and close player">×</button>
+    <div class="song-details" aria-live="polite">
+      <strong id="playing-title" class="song-title"></strong>
+      <span id="playing-artist" class="song-artist"></span>
     </div>
     <div id="playing-media"></div>
+    <button id="close-player" class="mini-player-close" type="button" aria-label="Stop playback and close player">×</button>
   </aside>
   </div>
   <footer class="site-footer">
