@@ -440,6 +440,36 @@ form.onsubmit = async event => {
   finally { button.disabled = false; }
 };
 
+function showAvatar(avatar, name, photo) {
+  if (!avatar) return;
+  if (photo) {
+    const image = document.createElement('img');
+    image.src = photo;
+    image.alt = '';
+    avatar.replaceChildren(image);
+  } else {
+    avatar.textContent = name.split(/\s+/).slice(0, 2).map(word => [...word][0]).join('').toUpperCase();
+  }
+  avatar.hidden = false;
+}
+
+async function prepareProfilePhoto(file) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+    throw Error('Choose a JPG, PNG or WebP photo up to 10 MB.');
+  }
+  const bitmap = await createImageBitmap(file);
+  try {
+    const size = Math.min(bitmap.width, bitmap.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = Math.min(320, size);
+    const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.fillStyle = '#151412';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, (bitmap.width - size) / 2, (bitmap.height - size) / 2, size, size, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', .82);
+  } finally { bitmap.close(); }
+}
+
 function showProfile(user) {
   element('profile-title').textContent = 'Welcome, ' + (user.name || 'music lover') + '!';
   const bio = element('profile-bio');
@@ -448,6 +478,7 @@ function showProfile(user) {
     bio.hidden = !user.bio;
   }
   status.textContent = 'Signed in as ' + user.name;
+  showAvatar(element('profile-avatar'), user.name || 'Music Lover', user.photo);
 }
 
 function connectProfileSettings(user) {
@@ -458,24 +489,55 @@ function connectProfileSettings(user) {
   const passwordForm = element('change-password');
   const profileStatus = element('edit-profile-status');
   const passwordStatus = element('change-password-status');
-  const { displayName, bio } = profileForm.elements;
+  const { displayName, bio, photo } = profileForm.elements;
   const { currentPassword, newPassword, confirmPassword } = passwordForm.elements;
   const previewName = element('profile-preview-name');
   const previewBio = element('profile-preview-bio');
   const previewAvatar = element('profile-preview-avatar');
+  let savedPhoto = user.photo;
+  let draftPhoto = null;
+  let pendingPhoto;
   function renderPreview() {
     const name = displayName.value.trim() || 'Display name';
     const about = bio.value.trim();
     previewName.textContent = name;
     previewBio.textContent = about;
     previewBio.hidden = !about;
-    previewAvatar.textContent = name.split(/\s+/).slice(0, 2).map(word => [...word][0]).join('').toUpperCase();
+    showAvatar(previewAvatar, name, draftPhoto || savedPhoto);
   }
   displayName.value = user.name ?? '';
   bio.value = user.bio ?? '';
   if (previewName && previewBio && previewAvatar) {
     profileForm.addEventListener('input', renderPreview);
     renderPreview();
+  }
+  photo?.addEventListener('change', () => {
+    draftPhoto = null;
+    profileStatus.textContent = '';
+    const file = photo.files[0];
+    const selection = file ? prepareProfilePhoto(file) : Promise.resolve(null);
+    pendingPhoto = selection.then(prepared => {
+      if (photo.files[0] !== file) return;
+      draftPhoto = prepared;
+      renderPreview();
+    }).catch(() => {
+      if (photo.files[0] !== file) return;
+      photo.value = '';
+      profileStatus.textContent = 'Choose a readable JPG, PNG or WebP photo up to 10 MB.';
+      renderPreview();
+    });
+  });
+  const personalTab = element('settings-personal-tab');
+  const passwordTab = element('settings-password-tab');
+  if (personalTab && passwordTab) {
+    const select = isPersonal => {
+      personalTab.setAttribute('aria-pressed', String(isPersonal));
+      passwordTab.setAttribute('aria-pressed', String(!isPersonal));
+      element('settings-personal').hidden = !isPersonal;
+      element('settings-password').hidden = isPersonal;
+    };
+    personalTab.onclick = () => select(true);
+    passwordTab.onclick = () => select(false);
   }
   toggle.hidden = false;
   passwordForm.hidden = !user.canChangePassword;
@@ -493,16 +555,26 @@ function connectProfileSettings(user) {
   profileForm.onsubmit = async event => {
     event.preventDefault();
     event.submitter.disabled = true;
+    if (photo) photo.disabled = true;
     profileStatus.textContent = 'Saving…';
     try {
-      const { user: updated } = await submitSettings('/api/account/profile', 'PATCH', { name: displayName.value, bio: bio.value });
+      await pendingPhoto;
+      const { user: updated } = await submitSettings('/api/account/profile', 'PATCH', {
+        name: displayName.value, bio: bio.value, photo: draftPhoto?.split(',')[1]
+      });
       showProfile(updated);
       displayName.value = updated.name;
       bio.value = updated.bio;
+      savedPhoto = updated.photo;
+      draftPhoto = null;
+      if (photo) photo.value = '';
       if (previewName) renderPreview();
       profileStatus.textContent = 'Profile saved.';
     } catch (error) { profileStatus.textContent = error.message; }
-    finally { event.submitter.disabled = false; }
+    finally {
+      event.submitter.disabled = false;
+      if (photo) photo.disabled = false;
+    }
   };
 
   for (const field of [currentPassword, newPassword, confirmPassword]) {
