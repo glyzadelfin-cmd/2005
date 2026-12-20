@@ -163,6 +163,10 @@
     .auth-form .auth-create { background: transparent; color: var(--orange); border-color: #8f532c; }
     .auth-form .auth-create:hover { background: #342419; }
     .auth-card #sign-in-status { margin: 1rem 0 0; font-size: .8rem; }
+    .auth-register { margin-top: 1rem; }
+    .auth-register summary { cursor: pointer; color: var(--orange); font-weight: 700; }
+    .auth-register form { margin-top: .85rem; }
+    .auth-feedback { color: var(--muted); font-size: .85rem; margin: 0; }
     .publish-heading { padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
     .publish-heading h2 { margin-bottom: .5rem; }
     .publish-heading p { margin: 0; color: var(--muted); line-height: 1.55; }
@@ -303,13 +307,22 @@
   <section class="library auth-page" id="sign-in" aria-labelledby="sign-in-title" hidden>
     <div class="panel auth-card">
       <h2 id="sign-in-title">Sign in to 2005 Music</h2>
-      <form class="auth-form" id="local-account">
-        <label>Username <input name="username" placeholder="Enter your username" autocomplete="username" minlength="3" maxlength="32" required></label>
-        <label>Password <input name="password" placeholder="Enter your password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
-        <button type="submit" value="login">Sign in</button>
-        <button class="auth-create" type="submit" value="register">Create account</button>
+      <form class="auth-form" id="local-account" method="post" action="/api/local-account/login">
+        <label>Username <input name="username" placeholder="Enter your username" autocomplete="username" maxlength="32" required></label>
+        <label>Password <input name="password" placeholder="Enter your password" type="password" autocomplete="current-password" maxlength="128" required></label>
+        <button type="submit">Sign in</button>
+        <p class="auth-feedback" id="sign-in-status" role="status"></p>
       </form>
-      <p id="sign-in-status" role="status">Use 3–32 letters, numbers, underscores, or hyphens for your username. Use at least 12 characters for your password.</p>
+      <details class="auth-register">
+        <summary>Create an account</summary>
+        <form class="auth-form" id="create-account" method="post" action="/api/local-account/register">
+          <label>Choose a username <input name="username" autocomplete="username" maxlength="32" required></label>
+          <label>Choose a password <input name="password" type="password" autocomplete="new-password" maxlength="128" required></label>
+          <p class="auth-feedback">Use 3–32 letters, numbers, underscores, or hyphens for your username and at least 12 characters for your password.</p>
+          <button type="submit">Create account</button>
+          <p class="auth-feedback" id="create-account-status" role="status"></p>
+        </form>
+      </details>
       <p class="auth-divider">or</p>
       <a class="auth-google" href="./auth/google">Continue with Google</a>
     </div>
