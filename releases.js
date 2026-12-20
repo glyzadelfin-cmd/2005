@@ -1,6 +1,24 @@
 const element = id => document.getElementById(id);
 const form = element('upload-song');
 const status = element('upload-status');
+const accountForm = element('local-account');
+const accountStatus = element('sign-in-status');
+accountForm.onsubmit = async event => {
+  event.preventDefault();
+  const fields = new FormData(accountForm);
+  const action = event.submitter?.value === 'register' ? 'register' : 'login';
+  const buttons = [...accountForm.querySelectorAll('button')];
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    await request('/api/local-account/' + action, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(fields))
+    });
+    location.replace('/#publish');
+    location.reload();
+  } catch (error) { accountStatus.textContent = error.message; }
+  finally { buttons.forEach(button => { button.disabled = false; }); }
+};
 
 async function request(path, options) {
   const response = await fetch(path, options);
@@ -89,22 +107,22 @@ form.onsubmit = async event => {
 try {
   const { enabled, user } = await request('/api/account');
   status.textContent = enabled ? (user ? 'Signed in as ' + user.name : 'Sign in with Google to upload your music.') : 'Song uploads are awaiting account setup.';
-  if (enabled && new URLSearchParams(location.search).has('signin')) status.textContent = 'Google sign-in did not complete. Please try again.';
+  if (enabled && new URLSearchParams(location.search).has('signin')) accountStatus.textContent = 'Google sign-in did not complete. Please try again.';
   if (enabled) {
     const header = document.querySelector('.site-nav .sign-in-placeholder');
     const library = document.querySelector('.library-sign-in');
     for (const button of [header, library.querySelector('button')]) {
       button.disabled = false;
       button.removeAttribute('title');
-      button.textContent = user ? 'Sign out' : 'Continue with Google';
+      button.textContent = user ? 'Sign out' : 'Sign in';
       button.onclick = async () => {
-        if (!user) { location.assign('/auth/google'); return; }
+        if (!user) { location.hash = 'sign-in'; return; }
         try { await request('/api/sign-out', { method: 'POST' }); location.reload(); }
         catch { button.textContent = 'Retry sign out'; }
       };
     }
     library.querySelector('h3').textContent = 'Artist account';
-    library.querySelector('p').textContent = 'Use your Google account to manage songs you upload here. Playlists are stored in this browser.';
+    library.querySelector('p').textContent = 'Sign in to manage the songs you upload here. Playlists are stored in this browser.';
     if (user) form.hidden = element('my-releases').hidden = false;
     await refresh(Boolean(user));
   }
