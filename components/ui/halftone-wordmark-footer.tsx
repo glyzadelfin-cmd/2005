@@ -193,7 +193,7 @@ export function HalftoneWordmarkFooter({
         .halftone-footer a { color: inherit; font-size: .9rem; text-decoration: none; line-height: 1.4; }
         .halftone-footer a:hover { text-decoration: underline; text-underline-offset: .25em; }
         .halftone-footer .halftone-top { margin-top: .45rem; }
-        .halftone-wordmark { display: block; width: 100%; height: clamp(3.25rem, 13vw, 12rem); }
+        .halftone-wordmark { display: block; width: min(92%, 66rem); height: clamp(2.5rem, 9vw, 8rem); margin-inline: auto; }
         @media (max-width: 600px) {
           .halftone-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
           .halftone-brand { grid-column: 1 / -1; }
