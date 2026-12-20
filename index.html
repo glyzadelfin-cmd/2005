@@ -127,6 +127,7 @@
         <a href="#home" aria-current="page">Home</a>
         <a href="#search"><span class="search-icon" aria-hidden="true"></span>Search</a>
         <a href="#my-library">My Library</a>
+        <a href="#publish">Publish</a>
       </div>
       <button type="button" class="sign-in-placeholder" title="Sign-in is not available yet" disabled>Sign in</button>
     </div>
@@ -179,6 +180,32 @@
         </div>
       </section>
   </section>
+  <section class="library" id="publish" aria-labelledby="publish-title" hidden>
+    <div class="panel">
+      <h2 id="publish-title">Publish your music</h2>
+      <p>Paste a Spotify link to a track you released. You’ll get a public 2005 Music page to share.</p>
+      <form class="controls" id="publish-track">
+        <input id="release-track" aria-label="Spotify track link" placeholder="Paste your Spotify track link" required>
+        <button type="submit">Create release link</button>
+      </form>
+      <p id="publish-status" role="status"></p>
+      <div id="release-result" hidden>
+        <div class="controls">
+          <input id="release-link" aria-label="Public release link" readonly>
+          <button id="copy-release" type="button">Copy link</button>
+          <a id="preview-release" target="_blank" rel="noopener">Open release page</a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="library" id="release" aria-labelledby="release-title" hidden>
+    <div class="panel">
+      <h2 id="release-title">Listen to this release</h2>
+      <iframe id="release-player" title="Spotify track" height="152" style="width:100%;border:0;border-radius:12px"
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
+      <p><a id="release-spotify" target="_blank" rel="noopener">Open track in Spotify</a></p>
+    </div>
+  </section>
   </main>
   <footer class="site-footer">
     <div class="footer-grid">
@@ -194,6 +221,7 @@
         <a href="#home">Home</a>
         <a href="#search">Search</a>
         <a href="#my-library">My Library</a>
+        <a href="#publish">Publish</a>
       </nav>
       <nav class="footer-links" aria-labelledby="footer-listen">
         <h2 class="footer-heading" id="footer-listen">On Spotify</h2>
@@ -353,16 +381,50 @@
     };
     function showPage() {
       const hash = window.location.hash.slice(1);
-      const page = hash === 'search' || hash === 'my-library' ? hash : 'home';
+      const releaseId = hash.match(/^release\/([A-Za-z0-9]{22})$/)?.[1];
+      const page = releaseId ? 'release' : ['search', 'my-library', 'publish'].includes(hash) ? hash : 'home';
       element('home').hidden = page !== 'home';
-      element('search').hidden = page === 'my-library';
+      element('search').hidden = page !== 'home' && page !== 'search';
       element('my-library').hidden = page !== 'my-library';
+      element('publish').hidden = page !== 'publish';
+      element('release').hidden = page !== 'release';
+      const player = element('release-player');
+      if (releaseId) {
+        player.src = spotify + '/embed/track/' + releaseId + '?theme=0';
+        element('release-spotify').href = spotify + '/track/' + releaseId;
+      } else if (player.hasAttribute('src')) {
+        player.removeAttribute('src');
+      }
       for (const link of document.querySelectorAll('.nav-links a')) {
         if (link.hash === '#' + page) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
       }
       window.scrollTo(0, 0);
     }
+    element('publish-track').onsubmit = event => {
+      event.preventDefault();
+      const id = getTrackId(element('release-track').value.trim());
+      const status = element('publish-status');
+      element('release-result').hidden = !id;
+      if (!id) { status.textContent = 'Enter a Spotify track link, for example one copied using Share → Copy song link.'; return; }
+      const url = new URL(window.location.href);
+      url.search = '';
+      url.hash = 'release/' + id;
+      element('release-link').value = url.href;
+      element('preview-release').href = url.href;
+      status.textContent = 'Your release link is ready to share.';
+    };
+    element('copy-release').onclick = async () => {
+      const link = element('release-link');
+      try {
+        await navigator.clipboard.writeText(link.value);
+        element('publish-status').textContent = 'Release link copied.';
+      } catch {
+        link.focus();
+        link.select();
+        element('publish-status').textContent = 'Copy the selected link to share your release.';
+      }
+    };
     window.addEventListener('hashchange', showPage);
     showPage();
     selectGenre('Pop');
