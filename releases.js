@@ -62,7 +62,7 @@ async function request(path, options) {
   return response.status === 204 ? null : response.json();
 }
 
-function songRow(song, editable, feedback) {
+function songRow(song, editable, feedback, audioSource = '/api/songs/' + song.id + '/audio') {
   const row = document.createElement('li');
   row.className = 'song-row';
   const details = document.createElement('div');
@@ -79,7 +79,7 @@ function songRow(song, editable, feedback) {
   player.preload = 'none';
   player.setAttribute('aria-label', song.title);
   player.style.maxWidth = '100%';
-  player.src = '/api/songs/' + song.id + '/audio';
+  player.src = audioSource;
   row.append(details, player);
   if (editable) {
     const action = document.createElement('button');
@@ -104,6 +104,37 @@ function songRow(song, editable, feedback) {
   }
   return row;
 }
+
+async function loadAudiusTracks() {
+  const list = element('audius-tracks');
+  if (!list) return;
+  const api = 'https://api.audius.co/v1/tracks';
+  try {
+    const { data } = await request(api + '/trending?limit=20', { signal: AbortSignal.timeout(10000) });
+    const tracks = data.filter(track => track.is_streamable && !track.is_stream_gated &&
+      /^[a-z0-9]+$/i.test(track.id) && track.title && track.user?.name &&
+      /^\/[a-z0-9_@.-]+\/[a-z0-9_.-]+$/i.test(track.permalink)).slice(0, 6);
+    if (!tracks.length) {
+      list.firstElementChild.textContent = 'No free-to-stream Audius tracks are available right now.';
+      return;
+    }
+    list.replaceChildren(...tracks.map(track => {
+      const row = songRow({ title: track.title, artist: track.user.name }, false, null, api + '/' + track.id + '/stream');
+      const source = document.createElement('a');
+      source.href = 'https://audius.co' + track.permalink;
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      source.textContent = 'On Audius';
+      source.setAttribute('aria-label', 'Open ' + track.title + ' on Audius');
+      row.append(source);
+      return row;
+    }));
+  } catch {
+    list.firstElementChild.textContent = 'Audius tracks are unavailable right now. Try refreshing.';
+  }
+}
+
+loadAudiusTracks();
 
 async function refresh(signedIn) {
   const [publicSongs, privateSongs] = await Promise.all([
