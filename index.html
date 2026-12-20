@@ -234,8 +234,19 @@
   <section class="library" id="publish" aria-labelledby="publish-title" hidden>
     <div class="panel">
       <h2 id="publish-title">Publish your music</h2>
-      <p>Paste a Spotify link to a track you released. You’ll get a public 2005 Music page to share.</p>
-      <form class="controls" id="publish-track">
+      <p>Upload an original MP3, keep it as a private draft, and publish it here when it’s ready.</p>
+      <p id="upload-status" role="status">Checking sign-in availability…</p>
+      <form class="controls" id="upload-song" hidden>
+        <input name="title" aria-label="Song title" placeholder="Song title" maxlength="120" required>
+        <input name="artist" aria-label="Artist name" placeholder="Artist name" maxlength="100" required>
+        <label>Original MP3 (up to 10 MB) <input name="audio" type="file" accept=".mp3,audio/mpeg" required></label>
+        <label><input type="checkbox" required> I own or have permission to publish this recording.</label>
+        <button type="submit">Save private draft</button>
+      </form>
+      <section id="my-releases" hidden><h3>My releases</h3><ul id="my-songs"></ul></section>
+      <h3>Published on 2005 Music</h3>
+      <ul id="public-songs"></ul>
+      <form class="controls" id="publish-track" hidden>
         <input id="release-track" aria-label="Spotify track link" placeholder="Paste your Spotify track link" required>
         <button type="submit">Create release link</button>
       </form>
@@ -486,6 +497,7 @@
     selectGenre('Pop');
     render();
   </script>
+  <script type="module" src="./releases.js"></script>
 </body>
 </html>
 
