@@ -758,7 +758,8 @@ try {
       };
     }
     library.querySelector('h3').textContent = 'Artist account';
-    library.querySelector('p').textContent = 'Sign in to manage the songs you upload here. Playlists are stored in this browser.';
+    library.querySelector('p').textContent = 'Sign in to publish and manage your own songs.';
+    library.hidden = Boolean(user);
     if (user) form.hidden = element('my-releases').hidden = false;
     await refresh(Boolean(user));
   } else {
