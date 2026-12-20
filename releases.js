@@ -211,13 +211,19 @@ function catalogRow(title, subtitle, action, select) {
 function officialRows(releases, matchesTrack = () => true) {
   return releases.flatMap(release => release.tracks.filter(track => matchesTrack(track, release)).map(track => {
     const row = catalogRow(track.title, [release.artist, release.title].filter(Boolean).join(' · '));
-    const source = document.createElement('a');
-    source.href = 'https://www.youtube.com/watch?v=' + track.video;
-    source.target = '_blank';
-    source.rel = 'noopener';
-    source.textContent = 'YouTube source';
-    source.setAttribute('aria-label', 'Open the YouTube source for ' + track.title + ' by ' + release.artist);
-    row.append(source);
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'track-play';
+    play.textContent = '▶';
+    play.setAttribute('aria-label', 'Play ' + track.title + ' by ' + release.artist);
+    const message = document.createElement('span');
+    message.className = 'song-artist';
+    message.setAttribute('role', 'status');
+    row.querySelector('.song-details').append(message);
+    play.onclick = () => {
+      message.textContent = 'Audio isn’t available for this track on 2005 Music.';
+    };
+    row.append(play);
     const artwork = document.createElement('img');
     artwork.className = 'track-artwork';
     artwork.src = 'https://i.ytimg.com/vi/' + track.video + '/default.jpg';
