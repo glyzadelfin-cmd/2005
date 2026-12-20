@@ -3,6 +3,12 @@ const form = element('upload-song');
 const status = element('upload-status');
 const accountStatus = element('sign-in-status');
 function connectAccountForm(accountForm, feedback, pending, registering = false) {
+  const username = accountForm.elements.username;
+  const password = accountForm.elements.password;
+  for (const field of [username, password]) {
+    field.addEventListener('invalid', () => field.setAttribute('aria-invalid', 'true'));
+    field.addEventListener('input', () => field.removeAttribute('aria-invalid'));
+  }
   accountForm.onsubmit = async event => {
   event.preventDefault();
   const fields = new FormData(accountForm);
@@ -24,7 +30,18 @@ function connectAccountForm(accountForm, feedback, pending, registering = false)
     }
     history.replaceState(null, '', '/#publish');
     location.reload();
-  } catch (error) { feedback.textContent = error.message; }
+  } catch (error) {
+    feedback.textContent = error.message;
+    if (error.status === 409) username.setAttribute('aria-invalid', 'true');
+    if (error.status === 401) {
+      username.setAttribute('aria-invalid', 'true');
+      password.setAttribute('aria-invalid', 'true');
+    }
+    if (error.status === 400) {
+      if (!/^[a-z0-9_-]{3,32}$/i.test(username.value.trim())) username.setAttribute('aria-invalid', 'true');
+      if (password.value.length < 12 || password.value.length > 128) password.setAttribute('aria-invalid', 'true');
+    }
+  }
   finally { buttons.forEach(button => { button.disabled = false; }); }
   };
 }
@@ -38,7 +55,9 @@ async function request(path, options) {
   const response = await fetch(path, options);
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    throw new Error(data?.error || 'The request failed. Try again.');
+    const error = new Error(data?.error || 'The request failed. Try again.');
+    error.status = response.status;
+    throw error;
   }
   return response.status === 204 ? null : response.json();
 }
