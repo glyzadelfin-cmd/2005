@@ -64,16 +64,23 @@ async function request(path, options) {
 
 function songRow(song, editable, feedback) {
   const row = document.createElement('li');
-  row.style.flexWrap = 'wrap';
-  const title = document.createElement('span');
-  title.textContent = song.title + ' · ' + song.artist;
+  row.className = 'song-row';
+  const details = document.createElement('div');
+  details.className = 'song-details';
+  const title = document.createElement('strong');
+  title.className = 'song-title';
+  title.textContent = song.title;
+  const artist = document.createElement('span');
+  artist.className = 'song-artist';
+  artist.textContent = song.artist;
+  details.append(title, artist);
   const player = document.createElement('audio');
   player.controls = true;
   player.preload = 'none';
   player.setAttribute('aria-label', song.title);
   player.style.maxWidth = '100%';
   player.src = '/api/songs/' + song.id + '/audio';
-  row.append(title, player);
+  row.append(details, player);
   if (editable) {
     const action = document.createElement('button');
     action.textContent = song.published ? 'Unpublish' : 'Publish';
