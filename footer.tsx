@@ -5,7 +5,7 @@ const root = document.getElementById("site-footer-root")
 if (root) {
   createRoot(root).render(
     <HalftoneWordmarkFooter
-      wordmark="2005 music"
+      wordmark="2005"
       label="2005 Music"
       meta="©2026 · Find your next favorite"
       preset="night"
