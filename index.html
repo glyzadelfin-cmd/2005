@@ -51,8 +51,6 @@
     ul { margin: 0; padding: 0; list-style: none; }
     li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem 0; border-bottom: 1px solid #513950; }
     small, #playlist-status { color: #dfcdd9; }
-    .player { margin-bottom: 1.5rem; }
-    .player audio { display: block; width: min(100%, 40rem); margin: .75rem 0; }
     a { color: #ffb27f; }
     @media (max-width: 680px) {
       .hero { grid-template-columns: 1fr; align-content: center; }
@@ -70,210 +68,152 @@
     </div>
     <div class="record" aria-hidden="true"><div class="label">2005</div></div>
   </main>
-  <section class="library" aria-label="Music library">
-    <section class="panel player" aria-labelledby="now-playing">
-      <h2 id="now-playing">Music player</h2>
-      <audio id="audio" controls preload="none" aria-label="Music playback"></audio>
-      <div id="credits"></div>
-      <p id="audio-status" role="status"></p>
-    </section>
+
+  <section class="library" aria-label="Spotify music library">
     <div class="columns">
       <section class="panel" aria-labelledby="browse-title">
-        <h2 id="browse-title">Browse by genre</h2>
-        <div class="controls" id="genres" aria-label="Filter tracks by genre"></div>
-        <form id="archive-search" class="controls">
-          <input id="archive-query" aria-label="Search open recordings" placeholder="Search open recordings" maxlength="100">
-          <button type="submit">Search</button>
-        </form>
-        <p id="archive-status" role="status"></p>
-        <ul id="tracks"></ul>
-        <button id="more-tracks" type="button" hidden>Load more recordings</button>
+        <h2 id="browse-title">Browse Spotify by genre</h2>
+        <div class="controls" id="genres" role="group" aria-label="Spotify genres"></div>
+        <iframe id="spotify-player" title="Spotify playlist" height="420"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          style="width:100%;border:0;border-radius:12px"></iframe>
+        <p><a id="open-spotify" target="_blank" rel="noopener">Open playlist in Spotify</a></p>
       </section>
       <section class="panel" aria-labelledby="playlist-title">
         <h2 id="playlist-title">Your playlists</h2>
+        <p>Save Spotify tracks here. Your playlists stay in this browser.</p>
         <form class="controls" id="create-playlist">
           <input id="playlist-name" aria-label="New playlist name" placeholder="Playlist name" maxlength="60" required>
           <button type="submit">Create playlist</button>
         </form>
         <label for="playlists" id="playlist-label" hidden>Active playlist</label>
         <select id="playlists" hidden></select>
-        <p id="playlist-status" role="status">Create a playlist to start adding tracks.</p>
+        <form id="add-track" hidden>
+          <div class="controls">
+            <input id="track-link" aria-label="Spotify track link" placeholder="Paste a Spotify track link" required>
+            <button type="submit">Add track</button>
+          </div>
+        </form>
+        <p id="playlist-status" role="status"></p>
         <ul id="playlist-tracks"></ul>
       </section>
     </div>
   </section>
   <script>
-    const catalog = [
-      ['Levitating', 'Dua Lipa', 'Pop'], ['Blinding Lights', 'The Weeknd', 'Pop'],
-      ['Everlong', 'Foo Fighters', 'Rock'], ['Dreams', 'Fleetwood Mac', 'Rock'],
-      ['Alright', 'Kendrick Lamar', 'Hip-Hop'], ['Electric Relaxation', 'A Tribe Called Quest', 'Hip-Hop'],
-      ['Good Days', 'SZA', 'R&B'], ['Get You', 'Daniel Caesar', 'R&B'],
-      ['One More Time', 'Daft Punk', 'Electronic'], ['Midnight City', 'M83', 'Electronic'],
-      ['So What', 'Miles Davis', 'Jazz'], ['Take Five', 'The Dave Brubeck Quartet', 'Jazz']
+    const genres = {
+      Pop: ['Today’s Top Hits', '37i9dQZF1DXcBWIGoYBM5M'],
+      'Hip-Hop': ['RapCaviar', '37i9dQZF1DX0XUsuxWHRQd'],
+      Rock: ['Rock Classics', '37i9dQZF1DWXRqgorJj26U'],
+      'R&B': ['RNB X', '37i9dQZF1DX4SBhb3fqCJd'],
+      Electronic: ['mint', '37i9dQZF1DX4dyzvuaRJ0n'],
+      Jazz: ['Jazz Classics', '37i9dQZF1DXbITWG1ZJKYt'],
+      'New releases': ['New Music Friday', '37i9dQZF1DX4JAvHpjipBk']
+    };
+    const legacyTitles = [
+      'Levitating Dua Lipa', 'Blinding Lights The Weeknd', 'Everlong Foo Fighters',
+      'Dreams Fleetwood Mac', 'Alright Kendrick Lamar', 'Electric Relaxation A Tribe Called Quest',
+      'Good Days SZA', 'Get You Daniel Caesar', 'One More Time Daft Punk',
+      'Midnight City M83', 'So What Miles Davis', 'Take Five The Dave Brubeck Quartet'
     ];
+    const spotify = 'https://open.spotify.com';
     const element = id => document.getElementById(id);
-    const storageKey = '2005-music-playlists-v1';
-    const recordingsKey = '2005-music-recordings-v1';
-    const recordings = new Map();
+    const storageKey = '2005-spotify-playlists-v1';
+    const spotifyId = /^[A-Za-z0-9]{22}$/;
     let playlists = [];
-    try { playlists = JSON.parse(localStorage.getItem(storageKey)) ?? []; } catch {}
     try {
-      for (const [id, track] of JSON.parse(localStorage.getItem(recordingsKey) ?? '[]')) recordings.set(id, track);
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        playlists = JSON.parse(saved);
+      } else {
+        const previous = JSON.parse(localStorage.getItem('2005-music-playlists-v1') ?? '[]');
+        playlists = previous.map(list => ({
+          name: list.name,
+          tracks: list.tracks.filter(id => Number.isInteger(id) && legacyTitles[id])
+        }));
+      }
     } catch {}
     let active = playlists.length ? 0 : -1;
-    let genre = 'All';
-    let archiveIds = [];
-    let continuation = null;
-    let request;
-    const lookup = id => catalog[id] ?? recordings.get(id);
+
+    function selectGenre(genre) {
+      const [name, id] = genres[genre];
+      const player = element('spotify-player');
+      player.title = name + ' on Spotify';
+      player.src = spotify + '/embed/playlist/' + id;
+      element('open-spotify').href = spotify + '/playlist/' + id;
+      for (const button of element('genres').children) {
+        button.setAttribute('aria-pressed', String(button.textContent === genre));
+      }
+    }
+
+    function getTrackId(value) {
+      if (value.startsWith('spotify:track:')) {
+        const id = value.slice('spotify:track:'.length);
+        return spotifyId.test(id) ? id : null;
+      }
+      try {
+        const link = new URL(value);
+        if (link.origin !== spotify) return null;
+        return link.pathname.match(/^\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})\/?$/i)?.[1] ?? null;
+      } catch { return null; }
+    }
 
     function save(message) {
-      try {
-        const savedIds = new Set(playlists.flatMap(playlist => playlist.tracks));
-        localStorage.setItem(recordingsKey, JSON.stringify([...recordings].filter(([id]) => savedIds.has(id))));
-        localStorage.setItem(storageKey, JSON.stringify(playlists));
-      }
-      catch { message += ' Browser storage is unavailable. Changes will last for this session.'; }
+      try { localStorage.setItem(storageKey, JSON.stringify(playlists)); }
+      catch { message += ' Changes could not be saved in this browser.'; }
       render();
       element('playlist-status').textContent = message;
     }
 
-    function trackRow(index, action, handler, disabled = false) {
-      const [title, artist, category, source] = lookup(index);
+    function trackRow(track, playlist, index) {
       const row = document.createElement('li');
-      const info = document.createElement('div');
-      const details = document.createElement('small');
-      details.textContent = `${artist} · ${category}${source ? '' : ' · Listing only'}`;
-      info.append(title, document.createElement('br'), details);
-      const button = document.createElement('button');
-      button.textContent = action;
-      button.setAttribute('aria-label', `${action}: ${title}`);
-      button.disabled = disabled;
-      button.onclick = handler;
-      const actions = document.createElement('div');
-      actions.className = 'controls';
-      if (source) {
-        const play = document.createElement('button');
-        play.textContent = 'Play';
-        play.setAttribute('aria-label', `Play: ${title}`);
-        play.onclick = () => playRecording(title, artist, source);
-        actions.append(play);
+      const legacy = typeof track === 'number';
+      const id = legacy ? null : track.id;
+      if (!legacy && !spotifyId.test(id)) return row;
+      const link = document.createElement('a');
+      link.href = spotify + (legacy ? '/search/' + encodeURIComponent(legacyTitles[track]) : '/track/' + id);
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = legacy ? 'Find ' + legacyTitles[track] + ' on Spotify' : 'Open track in Spotify';
+      const details = document.createElement('div');
+      if (!legacy) {
+        const player = document.createElement('iframe');
+        player.title = 'Spotify track ' + (index + 1);
+        player.src = spotify + '/embed/track/' + id;
+        player.height = '152';
+        player.loading = 'lazy';
+        player.style.cssText = 'width:100%;border:0;border-radius:12px';
+        player.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+        details.append(player);
       }
-      actions.append(button);
-      row.append(info, actions);
+      details.append(link);
+      details.style.flex = '1';
+      const remove = document.createElement('button');
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', 'Remove track ' + (index + 1));
+      remove.onclick = () => {
+        playlist.tracks.splice(index, 1);
+        save('Track removed.');
+      };
+      row.append(details, remove);
       return row;
     }
 
     function render() {
-      const current = playlists[active];
+      const playlist = playlists[active];
       const picker = element('playlists');
-      picker.hidden = element('playlist-label').hidden = !current;
-      picker.replaceChildren(...playlists.map((playlist, index) => new Option(playlist.name, index)));
-      if (current) picker.value = active;
-      for (const button of element('genres').children) {
-        button.setAttribute('aria-pressed', String(button.textContent === genre));
-      }
-      const listings = element('archive-query').value.trim() ? [] : catalog.flatMap((track, index) =>
-        genre === 'All' || track[2] === genre ? [index] : []);
-      const visible = [...archiveIds, ...listings].map(index => {
-        const track = lookup(index);
-        const added = current?.tracks.includes(index);
-        return trackRow(index, added ? 'Added' : 'Add', () => {
-          current.tracks.push(index);
-          save(`Added ${track[0]} to ${current.name}.`);
-        }, !current || added);
-      });
-      element('tracks').replaceChildren(...visible);
-      element('playlist-tracks').replaceChildren(...(current?.tracks ?? []).filter(lookup).map(index =>
-        trackRow(index, 'Remove', () => {
-          current.tracks = current.tracks.filter(track => track !== index);
-          save(`Removed ${lookup(index)[0]} from ${current.name}.`);
-        })
-      ));
+      picker.hidden = element('playlist-label').hidden = element('add-track').hidden = !playlist;
+      picker.replaceChildren(...playlists.map((item, index) => new Option(item.name, index)));
+      if (playlist) picker.value = active;
+      element('playlist-tracks').replaceChildren(...(playlist?.tracks ?? []).map((track, index) => trackRow(track, playlist, index)));
+      element('playlist-status').textContent = playlist ? 'Editing ' + playlist.name + '.' : 'Create a playlist to start adding tracks.';
     }
 
-    function playRecording(title, artist, source) {
-      const audio = element('audio');
-      element('now-playing').textContent = title;
-      const attribution = document.createElement('a');
-      attribution.href = source.page;
-      attribution.textContent = `${artist} · Wikimedia Commons source`;
-      const license = document.createElement('a');
-      license.href = source.licenseUrl || source.page;
-      license.textContent = source.license;
-      element('credits').replaceChildren(attribution, ' · ', license);
-      element('audio-status').textContent = '';
-      audio.src = source.url;
-      audio.play().catch(error => {
-        if (error.name !== 'AbortError') element('audio-status').textContent = 'Audio could not start. Try the player controls or open the source link.';
-      });
-    }
-
-    function plainText(value) {
-      return new DOMParser().parseFromString(value ?? '', 'text/html').body.textContent.trim();
-    }
-
-    async function loadRecordings(append = false) {
-      request?.abort();
-      const controller = new AbortController();
-      request = controller;
-      const status = element('archive-status');
-      const more = element('more-tracks');
-      if (!append) { archiveIds = []; continuation = null; render(); }
-      more.hidden = true;
-      status.textContent = 'Loading open recordings…';
-      const search = element('archive-query').value.trim();
-      const category = genre === 'All' ? 'Music' : genre;
-      const params = new URLSearchParams({
-        action: 'query', generator: 'search', gsrnamespace: '6', gsrlimit: '24',
-        gsrsearch: `filetype:audio ${search || category} music -intitle:LL-Q`,
-        prop: 'imageinfo', iiprop: 'url|mime|extmetadata',
-        iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl|ObjectName',
-        format: 'json', formatversion: '2', origin: '*', ...continuation
-      });
-      try {
-        const response = await fetch(`https://commons.wikimedia.org/w/api.php?${params}`, { signal: controller.signal });
-        if (!response.ok) throw new Error('Archive request failed');
-        const data = await response.json();
-        if (data.error) throw new Error('Archive search failed');
-        if (controller.signal.aborted) return;
-        for (const page of (data.query?.pages ?? []).sort((a, b) => a.index - b.index)) {
-          const file = page.imageinfo?.[0];
-          if (!file || !/^(audio\/(?!midi|x-midi)|application\/ogg$)/.test(file.mime)) continue;
-          if (!file.url?.startsWith('https://upload.wikimedia.org/') || !file.descriptionurl?.startsWith('https://commons.wikimedia.org/')) continue;
-          const metadata = file.extmetadata ?? {};
-          const license = plainText(metadata.LicenseShortName?.value);
-          if (!/^(?:Public domain|CC0|CC BY(?:-SA)? \d(?:\.\d)?(?: [A-Z]{2})?)$/i.test(license)) continue;
-          const title = plainText(metadata.ObjectName?.value) || page.title.replace(/^File:|\.[^.]+$/g, '');
-          const artist = plainText(metadata.Artist?.value) || 'See source credits';
-          const licenseUrl = metadata.LicenseUrl?.value?.replace(/^http:/, 'https:');
-          const id = `commons-${page.pageid}`;
-          recordings.set(id, [title, artist, category, {
-            url: file.url, page: file.descriptionurl, license,
-            licenseUrl: licenseUrl?.startsWith('https://creativecommons.org/') ? licenseUrl : null
-          }]);
-          if (!archiveIds.includes(id)) archiveIds.push(id);
-        }
-        continuation = data.continue ?? null;
-        more.hidden = !continuation;
-        status.textContent = archiveIds.length ? `${archiveIds.length} playable recordings from Wikimedia Commons.` : 'No playable recordings on this page. Try another search or load more.';
-        render();
-      } catch {
-        if (!controller.signal.aborted) {
-          status.textContent = 'Could not reach the music archive. Submit your search to retry.';
-          more.hidden = !continuation;
-        }
-      }
-    }
-
-    for (const category of ['All', ...new Set(catalog.map(track => track[2])), 'Classical', 'Folk', 'Blues', 'Reggae', 'Country']) {
+    for (const genre of Object.keys(genres)) {
       const button = document.createElement('button');
-      button.textContent = category;
-      button.onclick = () => { genre = category; element('archive-query').value = ''; loadRecordings(); };
+      button.textContent = genre;
+      button.onclick = () => selectGenre(genre);
       element('genres').append(button);
     }
-    element('archive-search').onsubmit = event => { event.preventDefault(); loadRecordings(); };
-    element('more-tracks').onclick = () => loadRecordings(true);
     element('create-playlist').onsubmit = event => {
       event.preventDefault();
       const input = element('playlist-name');
@@ -281,16 +221,28 @@
       if (!name) { element('playlist-status').textContent = 'Enter a playlist name.'; return; }
       active = playlists.push({ name, tracks: [] }) - 1;
       input.value = '';
-      save(`Created ${name}. Choose tracks to add.`);
+      save('Created ' + name + '. Paste a Spotify track link to get started.');
+      element('track-link').focus();
     };
-    element('playlists').onchange = event => {
-      active = Number(event.target.value);
-      render();
-      element('playlist-status').textContent = `Editing ${playlists[active].name}.`;
+    element('add-track').onsubmit = event => {
+      event.preventDefault();
+      const playlist = playlists[active];
+      if (!playlist) return;
+      const input = element('track-link');
+      const id = getTrackId(input.value.trim());
+      if (!id) { element('playlist-status').textContent = 'Paste a Spotify track link using Share → Copy song link.'; return; }
+      if (playlist.tracks.some(track => track.id === id)) {
+        element('playlist-status').textContent = 'That track is already in this playlist.';
+        return;
+      }
+      playlist.tracks.push({ id });
+      input.value = '';
+      save('Spotify track added.');
     };
+    element('playlists').onchange = event => { active = Number(event.target.value); render(); };
+    selectGenre('Pop');
     render();
-    if (active >= 0) element('playlist-status').textContent = `Editing ${playlists[active].name}.`;
-    loadRecordings();
   </script>
 </body>
 </html>
+
