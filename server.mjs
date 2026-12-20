@@ -61,16 +61,19 @@ if (ready) {
   }, 60000).unref();
   function limitAccounts(req, res, next) {
     const now = Date.now();
-    let entry = attempts.get(req.ip);
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
+    if (!/^[a-z0-9_-]{3,32}$/.test(username)) return next();
+    const key = JSON.stringify([req.ip, username]);
+    let entry = attempts.get(key);
     if (!entry || entry.until <= now) {
-      if (attempts.size >= 10000 && !attempts.has(req.ip)) return res.sendStatus(429);
+      if (attempts.size >= 10000 && !attempts.has(key)) return res.sendStatus(429);
       entry = { count: 0, until: now + 600000 };
-      attempts.set(req.ip, entry);
+      attempts.set(key, entry);
     }
     if (++entry.count > 12) return res.status(429).json({ error: 'Too many tries. Wait a few minutes.' });
     next();
   }
-  app.post('/api/local-account/:action', sameOrigin, limitAccounts, express.json({ limit: '2kb' }), async (req, res, next) => {
+  app.post('/api/local-account/:action', sameOrigin, express.json({ limit: '2kb' }), limitAccounts, async (req, res, next) => {
     const action = req.params.action;
     if (action !== 'register' && action !== 'login') return res.sendStatus(404);
     const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
