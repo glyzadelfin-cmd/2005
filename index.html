@@ -228,6 +228,9 @@
     .profile-photo-trigger .profile-avatar { width: 100%; height: 100%; font-size: clamp(2rem, 7vw, 3.25rem); }
     .profile-photo-trigger .photo-edit-icon { position: absolute; inset: auto .1rem .1rem auto; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 50%; background: var(--orange); color: #18120e; }
     .profile-preview-copy .song-title { font-size: clamp(1.25rem, 3vw, 1.65rem); }
+    .photo-crop-controls { width: min(100%, 22rem); margin: 0; padding: .8rem 0 0; border: 0; border-top: 1px solid var(--border); text-align: start; }
+    .photo-crop-controls label { display: grid; gap: .2rem; margin: .45rem 0; font-size: .85rem; }
+    .photo-crop-controls input { width: 100%; padding: 0; accent-color: var(--orange); }
     .profile-avatar { flex: 0 0 3.25rem; width: 3.25rem; height: 3.25rem; display: grid; place-items: center; border-radius: 50%; background: #422b1c; color: #ffa85e; font-weight: 750; overflow: hidden; }
     .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
     .profile-heading { display: flex; align-items: center; gap: .9rem; min-width: 0; }
@@ -463,6 +466,12 @@
                 <p id="profile-preview-bio" class="auth-feedback"></p>
               </div>
             </div>
+            <fieldset class="photo-crop-controls" id="profile-photo-crop" aria-label="Adjust photo crop" hidden>
+              <label>Zoom <input id="photo-zoom" type="range" min="1" max="3" step=".01" value="1"></label>
+              <label>Horizontal position <input id="photo-x" type="range" min="0" max="100" value="50"></label>
+              <label>Vertical position <input id="photo-y" type="range" min="0" max="100" value="50"></label>
+              <button type="button" id="reset-photo-crop">Reset crop</button>
+            </fieldset>
           </section>
           <form class="auth-form settings-card" id="edit-profile" method="post" action="/api/account/profile">
             <h3>Personal info</h3>
@@ -724,7 +733,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=photo-picker"></script>
+  <script type="module" src="./releases.js?v=photo-crop"></script>
 </body>
 </html>
 
