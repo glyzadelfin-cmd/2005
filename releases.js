@@ -85,8 +85,8 @@ function trackPlayButton(title, artist, source) {
   button.className = 'track-play';
   button.textContent = '▶';
   button.setAttribute('aria-label', 'Play ' + title + ' by ' + artist);
-  button.onclick = () => {
-    playbackTrigger = button;
+  button.onclick = event => {
+    playbackTrigger = event?.currentTarget ?? button;
     const current = playingMedia.firstElementChild;
     if (current?.getAttribute('src') === source) {
       current.play().catch(() => {});
@@ -104,6 +104,28 @@ function trackPlayButton(title, artist, source) {
     player.play().catch(() => {});
   };
   return button;
+}
+
+window.addEventListener('play-library-track', ({ detail: { track, trigger } }) => {
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(track.id)) return;
+  trackPlayButton(track.title, track.artist, '/api/songs/' + track.id + '/audio').onclick({ currentTarget: trigger });
+});
+
+function addToPlaylistButton(track) {
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'playlist-add';
+  add.textContent = '+';
+  add.title = 'Add to playlist';
+  add.setAttribute('aria-label', 'Add ' + track.title + ' to playlist');
+  add.onclick = () => window.dispatchEvent(new CustomEvent('add-search-track', { detail: track }));
+  return add;
+}
+
+function publishedSearchRow(song) {
+  const row = songRow(song);
+  row.append(addToPlaylistButton({ kind: 'published', id: song.id, title: song.title, artist: song.artist }));
+  return row;
 }
 
 function songRow(song, editable, feedback, manage = false) {
@@ -311,6 +333,7 @@ function officialRows(releases, matchesTrack = () => true) {
       message.textContent = 'Audio isn’t available for this track on 2005 Music.';
     };
     row.append(play);
+    row.append(addToPlaylistButton({ kind: 'catalog', id: track.video, title: track.title, artist: release.artist }));
     const artwork = document.createElement('img');
     artwork.className = 'track-artwork';
     artwork.src = 'https://i.ytimg.com/vi/' + track.video + '/default.jpg';
@@ -373,7 +396,7 @@ if (searchForm && typeBar) {
     const releases = [...officialReleases, ...additionalReleases].filter(release => release.artist === artist);
     results.replaceChildren(
       catalogRow(artist, 'Releases', 'Back', renderSearch),
-      ...publishedSongs.filter(song => song.artist === artist).map(song => songRow(song)),
+      ...publishedSongs.filter(song => song.artist === artist).map(publishedSearchRow),
       ...albumRows(releases, () => showArtist(artist)),
       ...officialRows(releases)
     );
@@ -394,7 +417,7 @@ if (searchForm && typeBar) {
       rows = albumRows(officialReleases.filter(release => matches(release.title, release.artist)), renderSearch);
     } else {
       rows = [
-        ...publishedSongs.filter(song => matches(song.title, song.artist)).map(song => songRow(song)),
+        ...publishedSongs.filter(song => matches(song.title, song.artist)).map(publishedSearchRow),
         ...officialRows(officialReleases, (track, release) => matches(track.title, release.artist, release.title)),
         ...officialRows(additionalReleases)
       ];
