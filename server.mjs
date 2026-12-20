@@ -101,7 +101,13 @@ if (ready) {
     cookie: { httpOnly: true, secure: origin.startsWith('https:'), sameSite: 'lax', maxAge: 604800000 }
   }));
   passport.serializeUser((user, done) => done(null, user));
-  passport.deserializeUser((user, done) => done(null, user));
+  passport.deserializeUser(async (user, done) => {
+    if (!user.id.startsWith('local:')) return done(null, user);
+    try {
+      const { rows: [row] } = await pool.query('SELECT password_version FROM music_accounts WHERE id=$1', [user.id.slice(6)]);
+      done(null, row?.password_version === (user.passwordVersion ?? 0) ? user : false);
+    } catch (error) { done(error); }
+  });
   passport.use(new Strategy({
     clientID: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET,
     callbackURL: origin + '/auth/google/callback', state: true
@@ -117,16 +123,23 @@ if (ready) {
     username text PRIMARY KEY, id uuid UNIQUE NOT NULL DEFAULT gen_random_uuid(),
     salt text NOT NULL, password_hash text NOT NULL
   )`);
+  await pool.query('ALTER TABLE music_accounts ADD COLUMN IF NOT EXISTS password_version integer NOT NULL DEFAULT 0');
+  await pool.query(`CREATE TABLE IF NOT EXISTS music_profiles (
+    owner_id text PRIMARY KEY, display_name text NOT NULL CHECK (char_length(display_name) BETWEEN 1 AND 80),
+    bio text NOT NULL DEFAULT '' CHECK (char_length(bio) <= 240)
+  )`);
   const derivePassword = promisify(scrypt);
   const attempts = new Map();
   setInterval(() => {
     for (const [ip, entry] of attempts) if (entry.until <= Date.now()) attempts.delete(ip);
   }, 60000).unref();
   function limitAccounts(req, res, next) {
-    const now = Date.now();
     const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
     if (!/^[a-z0-9_-]{3,32}$/.test(username)) return next();
-    const key = JSON.stringify([req.ip, username]);
+    limitAttempt(JSON.stringify([req.ip, username]), res, next);
+  }
+  function limitAttempt(key, res, next) {
+    const now = Date.now();
     let entry = attempts.get(key);
     if (!entry || entry.until <= now) {
       if (attempts.size >= 10000 && !attempts.has(key)) return res.sendStatus(429);
@@ -154,20 +167,70 @@ if (ready) {
       if (req.is('application/x-www-form-urlencoded')) return res.redirect(303, '/?registered=1#sign-in');
       return res.sendStatus(204);
     } else {
-      ({ rows: [row] } = await pool.query('SELECT id,salt,password_hash FROM music_accounts WHERE username=$1', [username]));
+      ({ rows: [row] } = await pool.query('SELECT id,salt,password_hash,password_version FROM music_accounts WHERE username=$1', [username]));
       const hash = await derivePassword(password, row?.salt ?? '0'.repeat(32), 64);
       if (!row || !timingSafeEqual(hash, Buffer.from(row.password_hash, 'hex'))) {
         return res.status(401).json({ error: 'Incorrect username or password.' });
       }
     }
-    req.login({ id: 'local:' + row.id, name: username }, error => {
+    req.login({ id: 'local:' + row.id, name: username, passwordVersion: row.password_version }, error => {
       if (error) return next(error);
       if (req.is('application/x-www-form-urlencoded')) return res.redirect(303, '/#profile');
       res.sendStatus(204);
     });
   });
   const validId = (req, res, next) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(req.params.id) ? next() : res.sendStatus(404);
-  app.get('/api/account', (req, res) => res.json({ enabled: true, user: req.user ? { name: req.user.name } : null }));
+  function profileUser(user, profile) {
+    const canChangePassword = user.id.startsWith('local:');
+    return { name: profile?.display_name ?? user.name, bio: profile?.bio ?? '', canChangePassword };
+  }
+
+  app.get('/api/account', async (req, res) => {
+    if (!req.user) return res.json({ enabled: true, user: null });
+    const { rows: [profile] } = await pool.query('SELECT display_name,bio FROM music_profiles WHERE owner_id=$1', [req.user.id]);
+    res.json({ enabled: true, user: profileUser(req.user, profile) });
+  });
+
+  app.patch('/api/account/profile', sameOrigin, account, express.json({ limit: '4kb' }), async (req, res) => {
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const bio = typeof req.body?.bio === 'string' ? req.body.bio.trim() : '';
+    if (!name || name.length > 80 || bio.length > 240 || /[\x00-\x1f\x7f]/.test(name) || bio.includes('\0')) {
+      return res.status(400).json({ error: 'Enter a display name of up to 80 characters and a bio of up to 240 characters.' });
+    }
+    const { rows: [profile] } = await pool.query(`INSERT INTO music_profiles(owner_id,display_name,bio) VALUES ($1,$2,$3)
+      ON CONFLICT (owner_id) DO UPDATE SET display_name=EXCLUDED.display_name,bio=EXCLUDED.bio
+      RETURNING display_name,bio`, [req.user.id, name, bio]);
+    res.json({ user: profileUser(req.user, profile) });
+  });
+
+  app.post('/api/account/password', sameOrigin, account, express.json({ limit: '4kb' }), async (req, res, next) => {
+    if (!req.user.id.startsWith('local:')) {
+      return res.status(403).json({ error: 'Manage your password in your Google Account.' });
+    }
+    const { currentPassword, newPassword } = req.body ?? {};
+    if (typeof currentPassword !== 'string' || currentPassword.length < 12 || currentPassword.length > 128 ||
+      typeof newPassword !== 'string' || newPassword.length < 12 || newPassword.length > 128 || currentPassword === newPassword) {
+      return res.status(400).json({ error: 'Enter your current password and a different new password of 12–128 characters.' });
+    }
+    limitAttempt(req.user.id, res, async () => {
+      try {
+        const id = req.user.id.slice(6);
+        const { rows: [row] } = await pool.query('SELECT salt,password_hash,password_version FROM music_accounts WHERE id=$1', [id]);
+        if (!row || row.password_version !== (req.user.passwordVersion ?? 0)) return res.sendStatus(401);
+        const current = await derivePassword(currentPassword, row.salt, 64);
+        if (!timingSafeEqual(current, Buffer.from(row.password_hash, 'hex'))) {
+          return res.status(400).json({ field: 'currentPassword', error: 'The current password is incorrect.' });
+        }
+        const salt = randomBytes(16).toString('hex');
+        const hash = await derivePassword(newPassword, salt, 64);
+        const { rows: [updated] } = await pool.query(`UPDATE music_accounts
+          SET salt=$2,password_hash=$3,password_version=password_version+1
+          WHERE id=$1 AND password_version=$4 RETURNING password_version`, [id, salt, hash.toString('hex'), row.password_version]);
+        if (!updated) return res.status(409).json({ error: 'Your password changed in another session. Sign in again.' });
+        req.login({ ...req.user, passwordVersion: updated.password_version }, error => error ? next(error) : res.sendStatus(204));
+      } catch (error) { next(error); }
+    });
+  });
   app.post('/api/sign-out', sameOrigin, account, (req, res, next) => req.logout(error => {
     if (error) return next(error);
     req.session.destroy(error => error ? next(error) : res.clearCookie('music_session').sendStatus(204));
