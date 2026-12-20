@@ -9,9 +9,12 @@ export default defineConfig({
   build: {
     outDir: "dist/library-ui",
     rollupOptions: {
-      input: fileURLToPath(new URL("./library-cta.tsx", import.meta.url)),
+      input: {
+        "library-cta": fileURLToPath(new URL("./library-cta.tsx", import.meta.url)),
+        footer: fileURLToPath(new URL("./footer.tsx", import.meta.url)),
+      },
       preserveEntrySignatures: "strict",
-      output: { entryFileNames: "library-cta.js", assetFileNames: "library-cta[extname]" },
+      output: { entryFileNames: "[name].js", assetFileNames: "library-cta[extname]" },
     },
   },
 })
