@@ -307,14 +307,20 @@
   <section class="library auth-page" id="sign-in" aria-labelledby="sign-in-title" hidden>
     <div class="panel auth-card">
       <h2 id="sign-in-title">Sign in to 2005 Music</h2>
+      <p class="auth-feedback" style="margin: 0 0 1.1rem">New to 2005 Music? <a href="#create-account-page">Create an account</a></p>
       <form class="auth-form" id="local-account" method="post" action="/api/local-account/login">
         <label>Username <input name="username" placeholder="Enter your username" autocomplete="username" maxlength="32" required></label>
         <label>Password <input name="password" placeholder="Enter your password" type="password" autocomplete="current-password" maxlength="128" required></label>
         <button type="submit">Sign in</button>
         <p class="auth-feedback" id="sign-in-status" role="status"></p>
       </form>
-      <details class="auth-register">
-        <summary>Create an account</summary>
+      <p class="auth-divider">or</p>
+      <a class="auth-google" href="./auth/google">Continue with Google</a>
+    </div>
+  </section>
+  <section class="library auth-page" id="create-account-page" aria-labelledby="create-account-title" hidden>
+    <div class="panel auth-card">
+      <h2 id="create-account-title">Create your account</h2>
         <form class="auth-form" id="create-account" method="post" action="/api/local-account/register">
           <label>Choose a username <input name="username" autocomplete="username" maxlength="32" required></label>
           <label>Choose a password <input name="password" type="password" autocomplete="new-password" maxlength="128" required></label>
@@ -322,9 +328,7 @@
           <button type="submit">Create account</button>
           <p class="auth-feedback" id="create-account-status" role="status"></p>
         </form>
-      </details>
-      <p class="auth-divider">or</p>
-      <a class="auth-google" href="./auth/google">Continue with Google</a>
+      <p class="auth-feedback" style="margin-top: 1rem">Already have an account? <a href="#sign-in">Sign in</a></p>
     </div>
   </section>
   </main>
@@ -503,8 +507,9 @@
     function showPage() {
       const hash = window.location.hash.slice(1);
       const releaseId = hash.match(/^release\/([A-Za-z0-9]{22})$/)?.[1];
-      const page = releaseId ? 'release' : ['search', 'my-library', 'publish', 'sign-in'].includes(hash) ? hash : 'home';
+      const page = releaseId ? 'release' : ['search', 'my-library', 'publish', 'sign-in', 'create-account-page'].includes(hash) ? hash : 'home';
       element('sign-in').hidden = page !== 'sign-in';
+      element('create-account-page').hidden = page !== 'create-account-page';
       element('home').hidden = page !== 'home';
       element('featured').hidden = page !== 'home';
       element('search').hidden = page !== 'search';
