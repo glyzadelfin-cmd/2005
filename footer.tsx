@@ -9,6 +9,7 @@ if (root) {
       label="2005 Music"
       meta="©2026 · Find your next favorite"
       preset="night"
+      crop={0.5}
       backToTop
       fontFamily="Barlow, system-ui, sans-serif"
       monoFamily="system-ui, sans-serif"
