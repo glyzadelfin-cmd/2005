@@ -208,7 +208,6 @@
     .playlist-card button { font-weight: 700; }
     .playlist-card #playlist-status { margin: .8rem 0 0; font-size: .85rem; }
     .playlist-card iframe { display: block; }
-    #profile-library .library-sign-in { display: none; }
     @media (max-width: 700px) { .playlist-layout { grid-template-columns: minmax(0, 1fr); } }
     @media (max-width: 440px) { .playlist-card .controls > * { width: 100%; } }
     .profile-categories { margin-top: 1.4rem; padding-top: 1.1rem; border-top: 1px solid var(--border); }
@@ -294,7 +293,6 @@
         <ul id="music-results" aria-label="Music results"></ul>
       </section>
   </section>
-  <div id="library-home" hidden></div>
   <section class="library" id="my-library" aria-label="Your playlist library" hidden>
       <section class="panel" aria-labelledby="playlist-title">
         <h2 id="playlist-title">My Library</h2>
@@ -455,17 +453,14 @@
       <a class="library-link" id="profile-sign-in" href="#sign-in" hidden>Sign in</a>
       <div class="profile-categories" id="profile-releases" hidden>
         <div class="controls" role="group" aria-label="Release categories">
-          <button type="button" data-release-category="published" aria-controls="category-published" aria-pressed="true">Published</button>
-          <button type="button" data-release-category="released" aria-controls="category-released" aria-pressed="false">Released</button>
+          <button type="button" data-release-category="released" aria-controls="category-released" aria-pressed="true">Released</button>
           <button type="button" data-release-category="drafts" aria-controls="category-drafts" aria-pressed="false">Drafts</button>
         </div>
         <p id="profile-release-status" role="status"></p>
-        <section class="release-list" id="category-published"><h3>Published on 2005 Music</h3><ul id="profile-public"></ul></section>
-        <section class="release-list" id="category-released" hidden><h3>My released songs</h3><ul id="profile-released"></ul></section>
+        <section class="release-list" id="category-released"><h3>My released songs</h3><ul id="profile-released"></ul></section>
         <section class="release-list" id="category-drafts" hidden><h3>My private drafts</h3><ul id="profile-drafts"></ul></section>
       </div>
     </div>
-    <div id="profile-library" style="margin-top: 1rem"></div>
   </section>
   </main>
   <div id="floating-player">
@@ -633,16 +628,7 @@
       }
       element('community').hidden = page !== 'home';
       element('search').hidden = page !== 'search';
-      const library = element('my-library');
-      if (page === 'profile') {
-        const profileLibrary = element('profile-library');
-        if (library.parentElement !== profileLibrary) profileLibrary.append(library);
-        library.style.padding = '0';
-      } else {
-        if (library.previousElementSibling !== element('library-home')) element('library-home').after(library);
-        library.style.removeProperty('padding');
-      }
-      library.hidden = page !== 'my-library' && page !== 'profile';
+      element('my-library').hidden = page !== 'my-library';
       element('publish').hidden = page !== 'publish';
       element('release').hidden = page !== 'release';
       const player = element('release-player');
@@ -707,7 +693,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=profile-photo"></script>
+  <script type="module" src="./releases.js?v=own-releases"></script>
 </body>
 </html>
 
