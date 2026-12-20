@@ -32,7 +32,7 @@ export function CTASection({
   description = "Playlists are saved in this browser today. Sign in to manage the music you publish on 2005 Music.",
   primaryLabel = "Sign in",
   primaryHref = "#sign-in",
-  accentColor = "#ff882e",
+  accentColor = "#dfb34f",
 }: CTASectionProps) {
   const [isHovered, setIsHovered] = useState(false)
   const [animate, setAnimate] = useState(false)
@@ -64,7 +64,7 @@ export function CTASection({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      <div aria-hidden="true" className="cta:pointer-events-none cta:absolute cta:inset-0 cta:bg-[radial-gradient(ellipse_at_bottom_right,#ff882e33,transparent_70%)]" />
+      <div aria-hidden="true" className="cta:pointer-events-none cta:absolute cta:inset-0 cta:bg-[radial-gradient(ellipse_at_bottom_right,#dfb34f33,transparent_70%)]" />
       {shaderAvailable && (
         <BackgroundBoundary>
           <Suspense fallback={null}>
