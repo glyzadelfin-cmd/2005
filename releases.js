@@ -1,0 +1,111 @@
+const element = id => document.getElementById(id);
+const form = element('upload-song');
+const status = element('upload-status');
+
+async function request(path, options) {
+  const response = await fetch(path, options);
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new Error(data?.error || 'The request failed. Try again.');
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+function songRow(song, editable) {
+  const row = document.createElement('li');
+  row.style.flexWrap = 'wrap';
+  const title = document.createElement('span');
+  title.textContent = song.title + ' · ' + song.artist;
+  const player = document.createElement('audio');
+  player.controls = true;
+  player.preload = 'none';
+  player.setAttribute('aria-label', song.title);
+  player.style.maxWidth = '100%';
+  player.src = '/api/songs/' + song.id + '/audio';
+  row.append(title, player);
+  if (editable) {
+    const action = document.createElement('button');
+    action.textContent = song.published ? 'Unpublish' : 'Publish';
+    action.onclick = async () => {
+      action.disabled = true;
+      try {
+        await request('/api/songs/' + song.id, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ published: !song.published })
+        });
+        status.textContent = song.published ? 'Moved to private drafts.' : 'Published on 2005 Music.';
+        await refresh(true);
+      } catch (error) { status.textContent = error.message; }
+      finally { action.disabled = false; }
+    };
+    const download = document.createElement('a');
+    download.textContent = 'Download';
+    download.href = player.src;
+    download.download = song.title + '.mp3';
+    row.append(action, download);
+  }
+  return row;
+}
+
+async function refresh(signedIn) {
+  const [publicSongs, privateSongs] = await Promise.all([
+    request('/api/songs'), signedIn ? request('/api/my-songs') : []
+  ]);
+  for (const [target, songs, editable, empty] of [
+    ['public-songs', publicSongs, false, 'No published songs yet.'],
+    ['my-songs', privateSongs, true, 'No releases yet.']
+  ]) {
+    const list = element(target);
+    list.replaceChildren(...songs.map(song => songRow(song, editable)));
+    if (!songs.length) {
+      const message = document.createElement('li');
+      message.textContent = empty;
+      list.append(message);
+    }
+  }
+}
+
+form.onsubmit = async event => {
+  event.preventDefault();
+  const fields = new FormData(form);
+  const audio = fields.get('audio');
+  if (!audio.name.toLowerCase().endsWith('.mp3') || !audio.size || audio.size > 10 * 1024 * 1024) {
+    status.textContent = 'Choose an MP3 of 10 MB or less.';
+    return;
+  }
+  const button = event.submitter;
+  button.disabled = true;
+  status.textContent = 'Uploading private draft…';
+  const query = new URLSearchParams({ title: fields.get('title'), artist: fields.get('artist') });
+  try {
+    await request('/api/songs?' + query, { method: 'POST', headers: { 'Content-Type': 'audio/mpeg' }, body: audio });
+    form.reset();
+    status.textContent = 'Private draft saved.';
+    await refresh(true);
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+
+try {
+  const { enabled, user } = await request('/api/account');
+  status.textContent = enabled ? (user ? 'Signed in as ' + user.name : 'Sign in with Google to upload your music.') : 'Song uploads are awaiting account setup.';
+  if (enabled && new URLSearchParams(location.search).has('signin')) status.textContent = 'Google sign-in did not complete. Please try again.';
+  if (enabled) {
+    const header = document.querySelector('.site-nav .sign-in-placeholder');
+    const library = document.querySelector('.library-sign-in');
+    for (const button of [header, library.querySelector('button')]) {
+      button.disabled = false;
+      button.removeAttribute('title');
+      button.textContent = user ? 'Sign out' : 'Continue with Google';
+      button.onclick = async () => {
+        if (!user) { location.assign('/auth/google'); return; }
+        try { await request('/api/sign-out', { method: 'POST' }); location.reload(); }
+        catch { button.textContent = 'Retry sign out'; }
+      };
+    }
+    library.querySelector('h3').textContent = 'Artist account';
+    library.querySelector('p').textContent = 'Use your Google account to manage songs you upload here. Playlists are stored in this browser.';
+    if (user) form.hidden = element('my-releases').hidden = false;
+    await refresh(Boolean(user));
+  }
+} catch { status.textContent = 'Account or release services are unavailable. Try refreshing.'; }
