@@ -10,5 +10,5 @@
     "noEmit": true,
     "paths": { "@/*": ["./*"] }
   },
-  "include": ["components", "demo.tsx", "library-cta.tsx", "vite.config.ts"]
+  "include": ["components", "demo.tsx", "footer.tsx", "library-cta.tsx", "vite.config.ts"]
 }
