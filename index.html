@@ -138,6 +138,19 @@
     .library-sign-in .sign-in-placeholder:disabled { margin-top: .9rem; border-color: #8c7226; background: #302613; color: var(--gold); font-weight: 700; opacity: 1; }
     #music-search input, #publish-track input, #release-link { flex: 1 1 18rem; }
     #music-types { margin: 1.2rem 0; }
+    .explore-shelves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+    .explore-shelf { min-width: 0; padding: 1.1rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--background); }
+    .explore-shelf h3 { margin: 0 0 .6rem; color: var(--gold); }
+    .explore-shelf li { display: block; }
+    .explore-shelf li a { display: block; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+    .explore-shelf li a:hover { color: var(--gold); }
+    .explore-shelf small { display: block; margin-top: .2rem; }
+    .explore-more { display: inline-block; margin-top: .85rem; }
+    @media (prefers-reduced-motion: no-preference) {
+      .explore-revealed .explore-shelf { animation: studio-rise .55s ease-out both; }
+      .explore-revealed .explore-shelf:nth-child(2) { animation-delay: .1s; }
+      .explore-revealed .explore-shelf:nth-child(3) { animation-delay: .2s; }
+    }
     #music-types button { border-radius: 2rem; font-weight: 600; font-size: .9rem; }
     .recent-searches { margin: 1rem 0; padding: .85rem 1rem; border: 1px solid var(--border); border-radius: .85rem; }
     .recent-searches summary { cursor: pointer; font-weight: 700; }
@@ -340,6 +353,28 @@
     <div class="panel">
       <h2 id="community-title">Community Releases</h2>
       <ul id="home-songs" aria-live="polite"><li>Loading releases…</li></ul>
+    </div>
+  </section>
+  <section class="library" id="home-explore" aria-labelledby="home-explore-title">
+    <div class="panel">
+      <h2 id="home-explore-title">Explore Songs</h2>
+      <div class="explore-shelves">
+        <section class="explore-shelf" aria-labelledby="explore-songs-title">
+          <h3 id="explore-songs-title">Songs</h3>
+          <ul id="home-explore-songs"></ul>
+          <a class="explore-more" data-browse="songs" href="#search">Browse songs →</a>
+        </section>
+        <section class="explore-shelf" aria-labelledby="explore-artists-title">
+          <h3 id="explore-artists-title">Artists</h3>
+          <ul id="home-explore-artists"></ul>
+          <a class="explore-more" data-browse="artists" href="#search">Browse artists →</a>
+        </section>
+        <section class="explore-shelf" aria-labelledby="explore-albums-title">
+          <h3 id="explore-albums-title">Albums</h3>
+          <ul id="home-explore-albums"></ul>
+          <a class="explore-more" data-browse="albums" href="#search">Browse albums →</a>
+        </section>
+      </div>
     </div>
   </section>
   <section class="library" id="search" aria-labelledby="browse-title" hidden>
@@ -899,6 +934,7 @@
         else playerDock.append(miniPlayer);
       }
       element('community').hidden = page !== 'home';
+      element('home-explore').hidden = page !== 'home';
       element('search').hidden = page !== 'search';
       element('my-library').hidden = page !== 'my-library';
       element('publish').hidden = page !== 'publish';
@@ -965,7 +1001,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=library-cta"></script>
+  <script type="module" src="./releases.js?v=home-explore"></script>
 </body>
 </html>
 

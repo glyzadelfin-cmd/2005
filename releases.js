@@ -367,6 +367,55 @@ if (searchForm && typeBar) {
   let lookupFailed = false;
   let viewingDetails = false;
 
+  const homeExplore = element('home-explore');
+  if (homeExplore) {
+    function renderHomeExplore() {
+      const songs = [...publishedSongs, ...officialReleases.flatMap(release =>
+        release.tracks.map(track => ({ title: track.title, artist: release.artist })))];
+      const artists = [...new Set(songs.map(song => song.artist))];
+      const albums = officialReleases.filter(release => release.type);
+      const shelves = {
+        songs: songs.map(song => [song.title, song.artist]),
+        artists: artists.map(artist => [artist]),
+        albums: albums.map(album => [album.title, album.artist])
+      };
+      for (const [type, entries] of Object.entries(shelves)) {
+        element('home-explore-' + type).replaceChildren(...entries.slice(0, 4).map(([name, credit]) => {
+          const row = document.createElement('li');
+          const link = document.createElement('a');
+          link.href = '#search';
+          link.dataset.browse = type;
+          link.dataset.query = name;
+          link.textContent = name;
+          if (credit) {
+            const detail = document.createElement('small');
+            detail.textContent = credit;
+            link.append(detail);
+          }
+          row.append(link);
+          return row;
+        }));
+      }
+    }
+    renderHomeExplore();
+    window.addEventListener('published-songs-updated', renderHomeExplore);
+    homeExplore.addEventListener('click', event => {
+      const link = event.target.closest('a[data-browse]');
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      resultType = link.dataset.browse;
+      queryField.value = link.dataset.query || '';
+      search(queryField.value);
+    });
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        homeExplore.classList.add('explore-revealed');
+        observer.disconnect();
+      }, { threshold: .1 });
+      observer.observe(homeExplore);
+    }
+  }
+
   function normalize(text) {
     return text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   }
