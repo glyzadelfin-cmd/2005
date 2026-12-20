@@ -285,8 +285,6 @@
   <section class="library auth-page" id="sign-in" aria-labelledby="sign-in-title" hidden>
     <div class="panel auth-card">
       <h2 id="sign-in-title">Sign in to 2005 Music</h2>
-      <a class="auth-google" href="./auth/google">Continue with Google</a>
-      <p class="auth-divider">or use your username</p>
       <form class="auth-form" id="local-account">
         <label>Username <input name="username" placeholder="Enter your username" autocomplete="username" minlength="3" maxlength="32" required></label>
         <label>Password <input name="password" placeholder="Enter your password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
@@ -294,6 +292,8 @@
         <button class="auth-create" type="submit" value="register">Create account</button>
       </form>
       <p id="sign-in-status" role="status">Use 3–32 letters, numbers, underscores, or hyphens for your username. Use at least 12 characters for your password.</p>
+      <p class="auth-divider">or</p>
+      <a class="auth-google" href="./auth/google">Continue with Google</a>
     </div>
   </section>
   </main>
