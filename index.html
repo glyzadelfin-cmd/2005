@@ -268,6 +268,20 @@
       <p><a id="release-spotify" target="_blank" rel="noopener">Open track in Spotify</a></p>
     </div>
   </section>
+  <section class="library" id="sign-in" aria-labelledby="sign-in-title" hidden>
+    <div class="panel">
+      <h2 id="sign-in-title">Sign in to 2005 Music</h2>
+      <a class="library-link" href="./auth/google">Continue with Google</a>
+      <h3>Use a 2005 Music account</h3>
+      <form class="controls" id="local-account">
+        <label>Username <input name="username" autocomplete="username" minlength="3" maxlength="32" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required></label>
+        <button type="submit" value="login">Sign in</button>
+        <button type="submit" value="register">Create account</button>
+      </form>
+      <p id="sign-in-status" role="status">Use 3–32 letters, numbers, underscores, or hyphens for your username. Use at least 12 characters for your password.</p>
+    </div>
+  </section>
   </main>
   <footer class="site-footer">
     <div class="footer-grid">
@@ -444,7 +458,8 @@
     function showPage() {
       const hash = window.location.hash.slice(1);
       const releaseId = hash.match(/^release\/([A-Za-z0-9]{22})$/)?.[1];
-      const page = releaseId ? 'release' : ['search', 'my-library', 'publish'].includes(hash) ? hash : 'home';
+      const page = releaseId ? 'release' : ['search', 'my-library', 'publish', 'sign-in'].includes(hash) ? hash : 'home';
+      element('sign-in').hidden = page !== 'sign-in';
       element('home').hidden = page !== 'home';
       element('featured').hidden = page !== 'home';
       element('search').hidden = page !== 'search';
