@@ -141,7 +141,11 @@
     .recent-searches .controls { margin: .7rem 0 0; }
     .track-artwork { width: 3.25rem; height: 3.25rem; object-fit: cover; border-radius: .45rem; }
     .track-play { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--border); border-radius: 50%; color: var(--orange); background: transparent; }
-    .official-player { flex-basis: 100%; width: 100%; max-width: 42rem; aspect-ratio: 16 / 9; min-height: 200px; border: 0; border-radius: .8rem; }
+    .mini-player { position: fixed; z-index: 20; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); width: min(22rem, calc(100% - 2rem)); padding: .85rem; border: 1px solid var(--border); border-radius: 1rem; background: #1c1916; box-shadow: 0 .6rem 2rem #0009; }
+    .mini-player-header { display: flex; align-items: center; gap: .75rem; margin-bottom: .7rem; }
+    .mini-player-close { flex: 0 0 auto; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; font-size: 1.4rem; }
+    .mini-player audio, .mini-player iframe { display: block; width: 100%; }
+    .mini-player iframe { aspect-ratio: 16 / 9; min-height: 200px; border: 0; border-radius: .55rem; }
     #release-player { display: block; background: var(--background); }
     button:not(:disabled):hover { border-color: var(--orange); }
     @media (max-width: 680px) {
@@ -389,6 +393,16 @@
     <div id="profile-library" style="margin-top: 1rem"></div>
   </section>
   </main>
+  <aside id="mini-player" class="mini-player" aria-label="Now playing" hidden>
+    <div class="mini-player-header">
+      <div class="song-details" aria-live="polite">
+        <strong id="playing-title" class="song-title"></strong>
+        <span id="playing-artist" class="song-artist"></span>
+      </div>
+      <button id="close-player" class="mini-player-close" type="button" aria-label="Stop playback and close player">×</button>
+    </div>
+    <div id="playing-media"></div>
+  </aside>
   <footer class="site-footer">
     <div class="footer-grid">
       <div class="footer-about">
@@ -610,7 +624,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=inline-playback"></script>
+  <script type="module" src="./releases.js?v=mini-player"></script>
 </body>
 </html>
 
