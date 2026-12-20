@@ -215,6 +215,11 @@
     .profile-categories .controls { margin: 0 0 .8rem; }
     .profile-categories .release-list { margin-top: 0; }
     #profile-release-status:empty { display: none; }
+    .profile-settings { border-top: 1px solid var(--border); padding-block: 1.25rem; }
+    .profile-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1.5rem; }
+    .profile-settings textarea { width: 100%; resize: vertical; padding: .7rem; border: 1px solid #64564c; border-radius: .5rem; color: var(--text); background: #131211; font: inherit; }
+    .profile-settings h3, .profile-settings p { margin-block: 0; }
+    #profile-bio { white-space: pre-wrap; overflow-wrap: anywhere; }
     .song-row { flex-wrap: wrap; gap: .8rem 1.2rem; }
     .song-details { display: grid; gap: .23rem; min-width: 0; flex: 1 1 11rem; overflow-wrap: anywhere; }
     .song-title { color: var(--text); font: 800 1.15rem/1.15 Barlow, system-ui, sans-serif; }
@@ -381,9 +386,32 @@
     <div class="panel">
       <h2 id="profile-title">Welcome to 2005 Music</h2>
       <p id="profile-message" role="status">Checking your account…</p>
+      <p id="profile-bio" hidden></p>
       <div class="controls" id="profile-actions" hidden>
         <a class="library-link" href="#publish">Publish music</a>
+        <button type="button" id="profile-settings-toggle" aria-expanded="false" aria-controls="profile-settings" hidden>Settings</button>
       </div>
+      <section class="profile-settings" id="profile-settings" aria-label="Profile settings" hidden>
+        <div class="profile-settings-grid">
+          <form class="auth-form" id="edit-profile" method="post" action="/api/account/profile">
+            <h3>Personal info</h3>
+            <label>Display name <input name="displayName" autocomplete="nickname" maxlength="80" required></label>
+            <label>Bio <textarea name="bio" maxlength="240" rows="3"></textarea></label>
+            <button type="submit">Save profile</button>
+            <p class="auth-feedback" id="edit-profile-status" role="status"></p>
+          </form>
+          <form class="auth-form" id="change-password" method="post" action="/api/account/password" hidden>
+            <h3>Change password</h3>
+            <label>Current password <input name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required></label>
+            <label>New password <input name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+            <label>Confirm new password <input name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+            <p class="auth-feedback">Use at least 12 characters.</p>
+            <button type="submit">Change password</button>
+            <p class="auth-feedback" id="change-password-status" role="status"></p>
+          </form>
+          <p id="google-password-settings" hidden>Manage your password in your <a href="https://myaccount.google.com/security" target="_blank" rel="noopener">Google Account</a>.</p>
+        </div>
+      </section>
       <a class="library-link" id="profile-sign-in" href="#sign-in" hidden>Sign in</a>
       <div class="profile-categories" id="profile-releases" hidden>
         <div class="controls" role="group" aria-label="Release categories">
@@ -637,7 +665,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=hero-audio-player"></script>
+  <script type="module" src="./releases.js?v=profile-settings"></script>
 </body>
 </html>
 
