@@ -170,18 +170,40 @@ function catalogRow(title, subtitle, action, select) {
   return row;
 }
 
+function closeOfficialPlayer() {
+  const player = document.querySelector('.official-player');
+  if (!player) return;
+  const button = player.parentElement.querySelector('.track-play');
+  player.remove();
+  button.setAttribute('aria-expanded', 'false');
+}
+
+window.addEventListener('hashchange', closeOfficialPlayer);
+
 function officialRows(releases, matchesTrack = () => true) {
   return releases.flatMap(release => release.tracks.filter(track => matchesTrack(track, release)).map(track => {
     const row = catalogRow(track.title, [release.artist, release.title, 'YouTube'].filter(Boolean).join(' · '));
-    const source = document.createElement('a');
-    source.className = 'track-source';
-    source.href = 'https://www.youtube.com/watch?v=' + track.video;
-    source.target = '_blank';
-    source.rel = 'noopener';
-    source.textContent = '▶';
-    source.title = 'Play on YouTube';
-    source.setAttribute('aria-label', 'Play ' + track.title + ' by ' + release.artist + ' on YouTube');
-    row.append(source);
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'track-play';
+    play.textContent = '▶';
+    play.setAttribute('aria-label', 'Toggle player for ' + track.title + ' by ' + release.artist);
+    play.setAttribute('aria-expanded', 'false');
+    play.onclick = () => {
+      const alreadyOpen = play.getAttribute('aria-expanded') === 'true';
+      closeOfficialPlayer();
+      if (alreadyOpen) return;
+      const player = document.createElement('iframe');
+      player.className = 'official-player';
+      player.title = track.title + ' by ' + release.artist;
+      player.src = 'https://www.youtube-nocookie.com/embed/' + track.video + '?autoplay=1';
+      player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      player.allowFullscreen = true;
+      player.referrerPolicy = 'strict-origin-when-cross-origin';
+      row.append(player);
+      play.setAttribute('aria-expanded', 'true');
+    };
+    row.append(play);
     const artwork = document.createElement('img');
     artwork.className = 'track-artwork';
     artwork.src = 'https://i.ytimg.com/vi/' + track.video + '/default.jpg';
