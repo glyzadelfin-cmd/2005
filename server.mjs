@@ -73,7 +73,8 @@ if (ready) {
     if (++entry.count > 12) return res.status(429).json({ error: 'Too many tries. Wait a few minutes.' });
     next();
   }
-  app.post('/api/local-account/:action', sameOrigin, express.json({ limit: '2kb' }), limitAccounts, async (req, res, next) => {
+  app.post('/api/local-account/:action', sameOrigin, express.json({ limit: '2kb' }),
+    express.urlencoded({ extended: false, limit: '2kb' }), limitAccounts, async (req, res, next) => {
     const action = req.params.action;
     if (action !== 'register' && action !== 'login') return res.sendStatus(404);
     const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
@@ -94,7 +95,11 @@ if (ready) {
         return res.status(401).json({ error: 'Incorrect username or password.' });
       }
     }
-    req.login({ id: 'local:' + row.id, name: username }, error => error ? next(error) : res.sendStatus(204));
+    req.login({ id: 'local:' + row.id, name: username }, error => {
+      if (error) return next(error);
+      if (req.is('application/x-www-form-urlencoded')) return res.redirect(303, '/#publish');
+      res.sendStatus(204);
+    });
   });
   const validId = (req, res, next) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(req.params.id) ? next() : res.sendStatus(404);
   app.get('/api/account', (req, res) => res.json({ enabled: true, user: req.user ? { name: req.user.name } : null }));
