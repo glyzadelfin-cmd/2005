@@ -55,10 +55,10 @@
 .studio-menu-toggle { display: none; }
 
 .hero {
-  min-height: 87svh;
+  min-height: 100svh;
   align-items: center;
   overflow: hidden;
-  padding: calc(var(--header-height) + clamp(2.75rem, 8vh, 7rem)) clamp(1.25rem, 8vw, 9rem) clamp(3rem, 9vh, 7rem);
+  padding: calc(var(--header-height) + clamp(1rem, 4svh, 3rem)) clamp(1.25rem, 8vw, 9rem) clamp(1rem, 4svh, 3rem);
   border-bottom: 1px solid var(--border);
 }
 .hero::before {
@@ -78,7 +78,7 @@
 .hero-content { position: relative; z-index: 1; }
 .hero h1 {
   max-width: 43rem; margin: 0;
-  font: 700 clamp(3.6rem, 7vw, 6rem)/1.02 var(--display-font);
+  font: 700 clamp(2.75rem, min(7vw, 14svh), 6rem)/1.02 var(--display-font);
   letter-spacing: -.045em;
   animation: studio-rise .7s ease-out both;
 }
@@ -147,14 +147,24 @@
   }
   .nav-open .site-nav .nav-links { flex-direction: column; align-items: flex-start; gap: .7rem; }
   .nav-open .site-nav .nav-links a { font-size: 1.2rem; }
-  .hero { min-height: 87svh; padding: calc(var(--header-height) + 3rem) 1.35rem 3.5rem; }
-  .hero h1 { font-size: clamp(2.75rem, 9vw, 3.5rem); }
+  .hero { padding: calc(var(--header-height) + clamp(1rem, 4svh, 2rem)) 1.35rem clamp(1rem, 4svh, 2rem); }
+  .hero h1 { font-size: clamp(2rem, min(11vw, 9svh), 3.5rem); }
   .hero::before { background: linear-gradient(90deg, #0b0907e8, #0b0907aa), linear-gradient(0deg, #0b0907b5, transparent 45%); }
   .studio-photo { object-position: 60% center; }
   .studio-ribbons { opacity: .35; }
   .hero .intro { max-width: 32ch; }
   .hero-actions > .library-link { width: 100%; }
   .hero-actions .mini-player { width: min(28rem, 100%); margin-inline-start: 0; }
+}
+@media (max-height: 650px) {
+  .studio-wave { margin-top: .65rem; height: 1.25rem; }
+  .hero .intro { margin-top: .45rem; line-height: 1.45; }
+  .hero-actions { margin-top: .85rem; gap: .5rem; }
+  .hero-actions > .library-link { min-height: 2.75rem; padding-block: .5rem; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .hero h1 { font-size: clamp(2rem, 10svh, 3rem); }
+  .hero-actions > .library-link { width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .studio-photo, .studio-wave-bars, .hero h1, .hero h1 span, .hero .intro, .hero-actions { animation: none; }
