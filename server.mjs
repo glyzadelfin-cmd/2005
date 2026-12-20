@@ -19,6 +19,7 @@ for (const file of ['index.html', 'studio-hero.jpg', 'releases.js']) {
   app.get(file === 'index.html' ? ['/', '/index.html'] : '/' + file, (_req, res) =>
     res.sendFile(fileURLToPath(new URL(file, import.meta.url))));
 }
+app.use('/assets', express.static(fileURLToPath(new URL('./assets/', import.meta.url)), { maxAge: '1d' }));
 app.get('/health', (_req, res) => res.sendStatus(200));
 app.use('/library-ui', express.static(fileURLToPath(new URL('./dist/library-ui/', import.meta.url))));
 app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });

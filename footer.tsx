@@ -9,10 +9,11 @@ if (root) {
       label="2005 Music"
       meta="©2026 · Find your next favorite"
       preset="night"
+      palette={{ background: "#0b0907", ink: "#f5ecd9", warm: "#d9a441" }}
       crop={0.5}
       backToTop
-      fontFamily="Barlow, system-ui, sans-serif"
-      monoFamily="system-ui, sans-serif"
+      fontFamily="Playfair Display, Georgia, serif"
+      monoFamily="DM Sans, system-ui, sans-serif"
       columns={[
         { title: "Explore", links: [
           { label: "Home", href: "#home" },
