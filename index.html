@@ -133,10 +133,10 @@
     .library-sign-in h3, .library-sign-in p { margin: 0; }
     .library-sign-in p { margin-top: .35rem; }
     .library-sign-in .sign-in-placeholder:disabled { margin-top: .9rem; border-color: #a14f18; background: #322116; color: var(--orange); font-weight: 700; opacity: 1; }
-    #spotify-search input, #publish-track input, #release-link { flex: 1 1 18rem; }
+    #music-search input, #publish-track input, #release-link { flex: 1 1 18rem; }
     #genres { margin: 1.2rem 0; }
     #genres button { border-radius: 2rem; font-weight: 600; font-size: .9rem; }
-    #spotify-player, #release-player { display: block; background: var(--background); }
+    #release-player { display: block; background: var(--background); }
     .home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin-top: 1.25rem; }
     .genre-card { display: grid; align-content: end; min-height: 7rem; gap: .2rem; padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; background: linear-gradient(145deg, #34251c, #181716 75%); color: var(--text); text-decoration: none; }
     .genre-card:hover { border-color: var(--orange); }
@@ -256,27 +256,25 @@
       <iframe id="featured-player" title="New Music Friday on Spotify" height="152" loading="lazy"
         allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
       <div class="home-grid" aria-label="Explore music by genre">
-        <a class="genre-card" href="#search" data-genre="Pop"><strong>Pop</strong><small>Today’s Top Hits</small></a>
-        <a class="genre-card" href="#search" data-genre="Hip-Hop"><strong>Hip-Hop</strong><small>RapCaviar</small></a>
-        <a class="genre-card" href="#search" data-genre="Rock"><strong>Rock</strong><small>Rock Classics</small></a>
-        <a class="genre-card" href="#search" data-genre="R&amp;B"><strong>R&amp;B</strong><small>RNB X</small></a>
-        <a class="genre-card" href="#search" data-genre="Electronic"><strong>Electronic</strong><small>mint</small></a>
-        <a class="genre-card" href="#search" data-genre="Jazz"><strong>Jazz</strong><small>Jazz Classics</small></a>
+        <a class="genre-card" href="#search" data-genre="Pop"><strong>Pop</strong></a>
+        <a class="genre-card" href="#search" data-genre="Hip-Hop"><strong>Hip-Hop</strong></a>
+        <a class="genre-card" href="#search" data-genre="Rock"><strong>Rock</strong></a>
+        <a class="genre-card" href="#search" data-genre="R&amp;B"><strong>R&amp;B</strong></a>
+        <a class="genre-card" href="#search" data-genre="Electronic"><strong>Electronic</strong></a>
+        <a class="genre-card" href="#search" data-genre="Jazz"><strong>Jazz</strong></a>
       </div>
     </div>
   </section>
-  <section class="library" id="search" aria-label="Spotify music discovery" hidden>
+  <section class="library" id="search" aria-labelledby="browse-title" hidden>
       <section class="panel" aria-labelledby="browse-title">
         <h2 id="browse-title">Search and browse</h2>
-        <form class="controls" id="spotify-search">
-          <input id="spotify-query" type="search" aria-label="Search for a song or artist" placeholder="Song or artist" required>
-          <button type="submit">Search Spotify</button>
+        <form class="controls" id="music-search" role="search">
+          <input id="music-query" type="search" aria-label="Search for a song or artist" placeholder="Song or artist" maxlength="120">
+          <button type="submit">Search</button>
         </form>
-        <div class="controls" id="genres" role="group" aria-label="Spotify genres"></div>
-        <iframe id="spotify-player" title="Spotify playlist" height="420"
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          style="width:100%;border:0;border-radius:12px"></iframe>
-        <p><a id="open-spotify" target="_blank" rel="noopener">Open playlist in Spotify</a></p>
+        <div class="controls" id="genres" role="group" aria-label="Browse by genre"></div>
+        <p id="music-status" role="status"></p>
+        <ul id="music-results" aria-label="Playable songs"></ul>
       </section>
   </section>
   <div id="library-home" hidden></div>
@@ -430,15 +428,6 @@
     <div class="footer-bottom"><small>© 2026 2005 Music</small><a href="#home">Back to top ↑</a></div>
   </footer>
   <script>
-    const genres = {
-      Pop: ['Today’s Top Hits', '37i9dQZF1DXcBWIGoYBM5M'],
-      'Hip-Hop': ['RapCaviar', '37i9dQZF1DX0XUsuxWHRQd'],
-      Rock: ['Rock Classics', '37i9dQZF1DWXRqgorJj26U'],
-      'R&B': ['RNB X', '37i9dQZF1DX4SBhb3fqCJd'],
-      Electronic: ['mint', '37i9dQZF1DX4dyzvuaRJ0n'],
-      Jazz: ['Jazz Classics', '37i9dQZF1DXbITWG1ZJKYt'],
-      'New releases': ['New Music Friday', '37i9dQZF1DX4JAvHpjipBk']
-    };
     const legacyTitles = [
       'Levitating Dua Lipa', 'Blinding Lights The Weeknd', 'Everlong Foo Fighters',
       'Dreams Fleetwood Mac', 'Alright Kendrick Lamar', 'Electric Relaxation A Tribe Called Quest',
@@ -463,17 +452,6 @@
       }
     } catch {}
     let active = playlists.length ? 0 : -1;
-
-    function selectGenre(genre) {
-      const [name, id] = genres[genre];
-      const player = element('spotify-player');
-      player.title = name + ' on Spotify';
-      player.src = spotify + '/embed/playlist/' + id + '?theme=0';
-      element('open-spotify').href = spotify + '/playlist/' + id;
-      for (const button of element('genres').children) {
-        button.setAttribute('aria-pressed', String(button.textContent === genre));
-      }
-    }
 
     function getTrackId(value) {
       if (value.startsWith('spotify:track:')) {
@@ -538,12 +516,6 @@
       element('playlist-status').textContent = playlist ? 'Editing ' + playlist.name + '.' : 'Create a playlist to start adding tracks.';
     }
 
-    for (const genre of Object.keys(genres)) {
-      const button = document.createElement('button');
-      button.textContent = genre;
-      button.onclick = () => selectGenre(genre);
-      element('genres').append(button);
-    }
     element('create-playlist').onsubmit = event => {
       event.preventDefault();
       const input = element('playlist-name');
@@ -570,13 +542,6 @@
       save('Spotify track added.');
     };
     element('playlists').onchange = event => { active = Number(event.target.value); render(); };
-    element('spotify-search').onsubmit = event => {
-      event.preventDefault();
-      const input = element('spotify-query');
-      const query = input.value.trim();
-      if (!query) { input.focus(); return; }
-      window.open(spotify + '/search/' + encodeURIComponent(query), '_blank', 'noopener');
-    };
     function showPage() {
       const hash = window.location.hash.slice(1);
       const releaseId = hash.match(/^release\/([A-Za-z0-9]{22})$/)?.[1];
@@ -614,10 +579,7 @@
       }
       window.scrollTo(0, 0);
     }
-    element('featured-player').src = spotify + '/embed/playlist/' + genres['New releases'][1] + '?theme=0';
-    for (const card of document.querySelectorAll('.genre-card')) {
-      card.addEventListener('click', () => selectGenre(card.dataset.genre));
-    }
+    element('featured-player').src = spotify + '/embed/playlist/37i9dQZF1DX4JAvHpjipBk?theme=0';
     element('publish-track').onsubmit = event => {
       event.preventDefault();
       const id = getTrackId(element('release-track').value.trim());
@@ -654,7 +616,6 @@
     }
     window.addEventListener('hashchange', showPage);
     showPage();
-    selectGenre('Pop');
     render();
   </script>
   <script>
@@ -666,7 +627,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js"></script>
+  <script type="module" src="./releases.js?v=music-search"></script>
 </body>
 </html>
 
