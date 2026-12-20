@@ -13,8 +13,6 @@
     .site-nav a:hover, .site-nav a:focus-visible { background: #43243c; }
     .site-nav .wordmark { color: #ffb27f; font-weight: 800; }
     .nav-links { display: flex; flex-wrap: wrap; gap: .15rem; }
-    .account { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
-    .account [hidden] { display: none; }
     .hero {
       min-height: 68svh;
       display: grid;
@@ -73,11 +71,6 @@
       <a href="#home">Home</a>
       <a href="#search">Search</a>
       <a href="#my-library">My Library</a>
-    </div>
-    <div class="account">
-      <button id="google-sign-in" type="button" disabled>Continue with Google</button>
-      <button id="google-sign-out" type="button" hidden>Sign out</button>
-      <small id="account-status" role="status"></small>
     </div>
   </nav>
   <main>
@@ -275,52 +268,6 @@
     };
     selectGenre('Pop');
     render();
-  </script>
-  <script type="module">
-    const firebaseConfig = null; // Set this to the Firebase web app's public configuration.
-    const signIn = document.getElementById('google-sign-in');
-    const signOut = document.getElementById('google-sign-out');
-    const status = document.getElementById('account-status');
-
-    async function setupGoogleSignIn() {
-      if (!firebaseConfig) {
-        status.textContent = 'Google sign-in is not configured yet.';
-        return;
-      }
-      try {
-        const [{ initializeApp }, { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut: endSession }] = await Promise.all([
-          import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
-          import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js')
-        ]);
-        const auth = getAuth(initializeApp(firebaseConfig));
-        const provider = new GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: 'select_account' });
-        onAuthStateChanged(auth, user => {
-          signIn.hidden = Boolean(user);
-          signOut.hidden = !user;
-          signIn.disabled = false;
-          status.textContent = user ? 'Signed in as ' + (user.displayName || user.email || 'Google user') : '';
-        });
-        signIn.onclick = async () => {
-          signIn.disabled = true;
-          try { await signInWithPopup(auth, provider); }
-          catch (error) {
-            status.textContent = error.code === 'auth/popup-blocked'
-              ? 'Allow the Google sign-in popup and try again.'
-              : 'Google sign-in did not complete. Try again.';
-          } finally { signIn.disabled = false; }
-        };
-        signOut.onclick = async () => {
-          signOut.disabled = true;
-          try { await endSession(auth); }
-          catch { status.textContent = 'Could not sign out. Try again.'; }
-          finally { signOut.disabled = false; }
-        };
-      } catch {
-        status.textContent = 'Google sign-in is temporarily unavailable.';
-      }
-    }
-    setupGoogleSignIn();
   </script>
 </body>
 </html>
