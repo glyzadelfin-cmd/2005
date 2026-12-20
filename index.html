@@ -140,8 +140,8 @@
     .recent-searches summary { cursor: pointer; font-weight: 700; }
     .recent-searches .controls { margin: .7rem 0 0; }
     .track-artwork { width: 3.25rem; height: 3.25rem; object-fit: cover; border-radius: .45rem; }
-    .track-source { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border); border-radius: 50%; text-decoration: none; }
-    .track-source:hover { border-color: var(--orange); }
+    .track-play { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--border); border-radius: 50%; color: var(--orange); background: transparent; }
+    .official-player { flex-basis: 100%; width: 100%; max-width: 42rem; aspect-ratio: 16 / 9; min-height: 200px; border: 0; border-radius: .8rem; }
     #release-player { display: block; background: var(--background); }
     button:not(:disabled):hover { border-color: var(--orange); }
     @media (max-width: 680px) {
@@ -610,7 +610,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=explore-mp3"></script>
+  <script type="module" src="./releases.js?v=inline-playback"></script>
 </body>
 </html>
 
