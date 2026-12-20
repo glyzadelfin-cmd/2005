@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>2005 Music</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="/library-ui/library-cta.css">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,700;0,800;1,700&amp;display=swap">
   <style>
@@ -360,10 +361,12 @@
             <ul id="playlist-tracks" aria-label="Playlist tracks"></ul>
           </section>
         </div>
-        <div class="library-sign-in">
-          <h3>Access your library on other devices</h3>
-          <p>Account sign-in and syncing are coming soon.</p>
-          <button type="button" class="sign-in-placeholder" title="Sign-in is not available yet" disabled>Sign in</button>
+        <div id="library-cta" hidden>
+          <div class="library-sign-in">
+            <h3>Artist account</h3>
+            <p>Sign in to publish and manage your own songs. Playlists are saved in this browser.</p>
+            <a href="#sign-in">Sign in</a>
+          </div>
         </div>
   </section>
   <section class="library" id="publish" aria-labelledby="publish-title" hidden>
@@ -901,7 +904,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=search-playlists"></script>
+  <script type="module" src="./releases.js?v=library-cta"></script>
 </body>
 </html>
 
