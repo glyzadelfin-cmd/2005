@@ -134,18 +134,14 @@
     .library-sign-in p { margin-top: .35rem; }
     .library-sign-in .sign-in-placeholder:disabled { margin-top: .9rem; border-color: #a14f18; background: #322116; color: var(--orange); font-weight: 700; opacity: 1; }
     #music-search input, #publish-track input, #release-link { flex: 1 1 18rem; }
-    #genres { margin: 1.2rem 0; }
-    #genres button { border-radius: 2rem; font-weight: 600; font-size: .9rem; }
+    #music-types { margin: 1.2rem 0; }
+    #music-types button { border-radius: 2rem; font-weight: 600; font-size: .9rem; }
+    .official-player { flex-basis: 100%; }
+    .official-player iframe { display: block; width: 100%; height: auto; min-height: 200px; aspect-ratio: 16 / 9; border: 0; border-radius: .8rem; margin-bottom: .6rem; }
     #release-player { display: block; background: var(--background); }
-    .home-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin-top: 1.25rem; }
-    .genre-card { display: grid; align-content: end; min-height: 7rem; gap: .2rem; padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; background: linear-gradient(145deg, #34251c, #181716 75%); color: var(--text); text-decoration: none; }
-    .genre-card:hover { border-color: var(--orange); }
-    .genre-card strong { font: 800 1.35rem/1 Barlow, system-ui, sans-serif; color: var(--orange); }
-    #featured-player { display: block; width: 100%; border: 0; border-radius: .8rem; }
     button:not(:disabled):hover { border-color: var(--orange); }
     @media (max-width: 680px) {
       .site-nav { position: sticky; }
-      .home-grid { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
       .hero { min-height: 24rem; }
       .hero::before { opacity: .28; }
     }
@@ -243,26 +239,10 @@
       <ul id="home-songs" aria-live="polite"><li>Loading releases…</li></ul>
     </div>
   </section>
-  <section class="library" id="audius" aria-labelledby="audius-title">
+  <section class="library" id="official" aria-labelledby="official-title">
     <div class="panel">
-      <h2 id="audius-title">Discover on Audius</h2>
-      <p>Stream full tracks from artists on Audius.</p>
-      <ul id="audius-tracks" aria-live="polite"><li>Loading Audius tracks…</li></ul>
-    </div>
-  </section>
-  <section class="library" id="featured" aria-labelledby="featured-title">
-    <div class="panel">
-      <h2 id="featured-title">Featured playlist</h2>
-      <iframe id="featured-player" title="New Music Friday on Spotify" height="152" loading="lazy"
-        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
-      <div class="home-grid" aria-label="Explore music by genre">
-        <a class="genre-card" href="#search" data-genre="Pop"><strong>Pop</strong></a>
-        <a class="genre-card" href="#search" data-genre="Hip-Hop"><strong>Hip-Hop</strong></a>
-        <a class="genre-card" href="#search" data-genre="Rock"><strong>Rock</strong></a>
-        <a class="genre-card" href="#search" data-genre="R&amp;B"><strong>R&amp;B</strong></a>
-        <a class="genre-card" href="#search" data-genre="Electronic"><strong>Electronic</strong></a>
-        <a class="genre-card" href="#search" data-genre="Jazz"><strong>Jazz</strong></a>
-      </div>
+      <h2 id="official-title">Official Releases</h2>
+      <ul id="official-tracks"></ul>
     </div>
   </section>
   <section class="library" id="search" aria-labelledby="browse-title" hidden>
@@ -272,8 +252,7 @@
           <input id="music-query" type="search" aria-label="Search for a song, artist, or album" placeholder="Song, artist, or album" maxlength="120">
           <button type="submit">Search</button>
         </form>
-        <div class="controls" id="genres" role="group" aria-label="Browse by genre"></div>
-        <div class="controls" id="music-types" role="group" aria-label="Result type" hidden>
+        <div class="controls" id="music-types" role="group" aria-label="Result type">
           <button type="button" data-type="songs" aria-pressed="true">Songs</button>
           <button type="button" data-type="artists" aria-pressed="false">Artists</button>
           <button type="button" data-type="albums" aria-pressed="false">Albums</button>
@@ -555,9 +534,8 @@
       element('profile').hidden = page !== 'profile';
       element('create-account-page').hidden = page !== 'create-account-page';
       element('home').hidden = page !== 'home';
-      element('featured').hidden = page !== 'home';
       element('community').hidden = page !== 'home';
-      element('audius').hidden = page !== 'home';
+      element('official').hidden = page !== 'home';
       element('search').hidden = page !== 'search';
       const library = element('my-library');
       if (page === 'profile') {
@@ -584,7 +562,6 @@
       }
       window.scrollTo(0, 0);
     }
-    element('featured-player').src = spotify + '/embed/playlist/37i9dQZF1DX4JAvHpjipBk?theme=0';
     element('publish-track').onsubmit = event => {
       event.preventDefault();
       const id = getTrackId(element('release-track').value.trim());
@@ -632,7 +609,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=artist-albums"></script>
+  <script type="module" src="./releases.js?v=official-releases"></script>
 </body>
 </html>
 
