@@ -5,13 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>2005 Music</title>
   <style>
-    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #141118; color: #fff7ed; }
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      --background: #121212;
+      --surface: #1c1c1c;
+      --control: #252525;
+      --border: #414141;
+      --text: #f5f2ee;
+      --muted: #c4bfba;
+      --orange: #ff882e;
+      background: var(--background);
+      color: var(--text);
+    }
     * { box-sizing: border-box; }
     body { margin: 0; }
-    .site-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1.5rem; padding: .7rem clamp(1rem, 6vw, 5rem); background: #1c1620; border-bottom: 1px solid #513950; }
-    .site-nav a { display: inline-block; padding: .55rem .65rem; border-radius: .45rem; color: #fff7ed; text-decoration: none; }
-    .site-nav a:hover, .site-nav a:focus-visible { background: #43243c; }
-    .site-nav .wordmark { color: #ffb27f; font-weight: 800; }
+    .site-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1.5rem; padding: .7rem clamp(1rem, 6vw, 5rem); background: var(--surface); border-bottom: 1px solid var(--border); }
+    .site-nav a { display: inline-block; padding: .55rem .65rem; border-radius: .45rem; color: var(--text); text-decoration: none; }
+    .site-nav a:hover, .site-nav a:focus-visible { background: var(--control); color: var(--orange); }
+    .site-nav .wordmark { color: var(--orange); font-weight: 800; }
     .nav-links { display: flex; flex-wrap: wrap; gap: .15rem; }
     .hero {
       min-height: 68svh;
@@ -20,43 +32,44 @@
       align-items: center;
       gap: clamp(2rem, 7vw, 8rem);
       padding: clamp(2rem, 8vw, 9rem);
-      background: radial-gradient(ellipse at 92% 42%, #43243c, transparent 64%), #141118;
+      background: var(--background);
     }
-    .brand { color: #ffb27f; font-size: .85rem; font-weight: 750; letter-spacing: .2em; text-transform: uppercase; }
+    .brand { color: var(--orange); font-size: .85rem; font-weight: 750; letter-spacing: .2em; text-transform: uppercase; }
     h1 { font-size: clamp(3.8rem, 8vw, 9rem); line-height: .88; letter-spacing: -.085em; margin: .3em 0; }
-    .intro { max-width: 34ch; color: #dfcdd9; font-size: clamp(1rem, 1.7vw, 1.3rem); line-height: 1.6; }
+    .intro { max-width: 34ch; color: var(--muted); font-size: clamp(1rem, 1.7vw, 1.3rem); line-height: 1.6; }
     .record {
       width: min(100%, 34rem);
       aspect-ratio: 1;
       justify-self: center;
       display: grid;
       place-items: center;
-      border: 1px solid #785467;
+      border: 1px solid #4a4038;
       border-radius: 50%;
-      background: conic-gradient(from 40deg, transparent, #d296a13b, transparent 36%, #b773a839, transparent 78%),
-        repeating-radial-gradient(circle, #1b151e 0 3px, #312432 4px 5px);
+      background: conic-gradient(from 40deg, transparent, #ff882e24, transparent 36%, #ff882e14, transparent 78%),
+        repeating-radial-gradient(circle, #151515 0 3px, #282828 4px 5px);
       box-shadow: 1.2rem 2rem 4rem #0008;
     }
     .label {
       width: 36%; aspect-ratio: 1; display: grid; place-items: center;
-      border-radius: 50%; color: #271522; background: #ffb27f;
+      border-radius: 50%; color: var(--background); background: var(--orange);
       font-weight: 850; font-size: clamp(1.2rem, 3vw, 3rem); letter-spacing: -.08em;
       transform: rotate(-14deg);
     }
     .library { max-width: 76rem; margin: auto; padding: 3rem clamp(1rem, 6vw, 5rem) 5rem; }
     .library h2 { font-size: 2rem; margin: 0 0 1rem; }
     .columns { display: grid; grid-template-columns: 1.3fr 1fr; gap: 2rem; }
-    .panel { padding: 1.25rem; background: #241c29; border: 1px solid #513950; border-radius: 1rem; min-width: 0; }
+    .panel { padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: 1rem; min-width: 0; }
     .controls { display: flex; flex-wrap: wrap; gap: .6rem; margin: .75rem 0; }
-    button, input, select { font: inherit; padding: .55rem .75rem; border: 1px solid #926a83; border-radius: .5rem; color: inherit; background: #302435; }
+    button, input, select { font: inherit; padding: .55rem .75rem; border: 1px solid #727272; border-radius: .5rem; color: inherit; background: var(--control); }
     button { cursor: pointer; }
-    button[aria-pressed="true"], button[type="submit"] { background: #ffb27f; color: #271522; }
+    button[aria-pressed="true"], button[type="submit"] { background: var(--orange); border-color: var(--orange); color: var(--background); }
+    :focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
     button:disabled { opacity: .6; cursor: default; }
     input, select { max-width: 100%; }
     ul { margin: 0; padding: 0; list-style: none; }
-    li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem 0; border-bottom: 1px solid #513950; }
-    small, #playlist-status { color: #dfcdd9; }
-    a { color: #ffb27f; }
+    li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem 0; border-bottom: 1px solid var(--border); }
+    small, #playlist-status { color: var(--muted); }
+    a { color: var(--orange); }
     @media (max-width: 680px) {
       .hero { grid-template-columns: 1fr; align-content: center; }
       .record { width: min(78vw, 24rem); }
@@ -157,7 +170,7 @@
       const [name, id] = genres[genre];
       const player = element('spotify-player');
       player.title = name + ' on Spotify';
-      player.src = spotify + '/embed/playlist/' + id;
+      player.src = spotify + '/embed/playlist/' + id + '?theme=0';
       element('open-spotify').href = spotify + '/playlist/' + id;
       for (const button of element('genres').children) {
         button.setAttribute('aria-pressed', String(button.textContent === genre));
@@ -197,7 +210,7 @@
       if (!legacy) {
         const player = document.createElement('iframe');
         player.title = 'Spotify track ' + (index + 1);
-        player.src = spotify + '/embed/track/' + id;
+        player.src = spotify + '/embed/track/' + id + '?theme=0';
         player.height = '152';
         player.loading = 'lazy';
         player.style.cssText = 'width:100%;border:0;border-radius:12px';
