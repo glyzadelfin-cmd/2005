@@ -106,7 +106,7 @@ function trackPlayButton(title, artist, source) {
   return button;
 }
 
-function songRow(song, editable, feedback) {
+function songRow(song, editable, feedback, manage = false) {
   const row = document.createElement('li');
   row.className = 'song-row';
   const details = document.createElement('div');
@@ -139,9 +139,95 @@ function songRow(song, editable, feedback) {
     download.textContent = 'Download';
     download.href = source;
     download.download = song.title + '.mp3';
-    row.append(action, download);
+    if (manage) {
+      const menu = document.createElement('details');
+      menu.className = 'song-menu';
+      const summary = document.createElement('summary');
+      summary.textContent = '⋯';
+      summary.setAttribute('aria-label', 'Manage ' + song.title);
+      const actions = document.createElement('div');
+      actions.className = 'song-menu-actions';
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.textContent = 'Edit song';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'delete-song';
+      remove.textContent = 'Delete song';
+      actions.append(edit, action, download, remove);
+      menu.append(summary, actions);
+      row.append(menu);
+
+      const endpoint = '/api/songs/' + song.id;
+      edit.onclick = () => {
+        menu.open = false;
+        const existing = row.querySelector('.song-edit input');
+        if (existing) { existing.focus(); return; }
+        const editor = document.createElement('form');
+        editor.className = 'song-edit auth-form';
+        const titleInput = editSongField(editor, 'Song title', song.title, 120);
+        const artistInput = editSongField(editor, 'Artist name', song.artist, 100);
+        const controls = document.createElement('div');
+        controls.className = 'controls';
+        const save = document.createElement('button');
+        save.type = 'submit';
+        save.textContent = 'Save changes';
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.textContent = 'Cancel';
+        cancel.onclick = () => { editor.remove(); summary.focus(); };
+        const message = document.createElement('p');
+        message.className = 'auth-feedback';
+        message.setAttribute('role', 'status');
+        controls.append(save, cancel);
+        editor.append(controls, message);
+        editor.onsubmit = async event => {
+          event.preventDefault();
+          save.disabled = cancel.disabled = true;
+          try {
+            const updated = { title: titleInput.value.trim(), artist: artistInput.value.trim() };
+            await request(endpoint, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(updated) });
+            if (playingMedia.firstElementChild?.getAttribute('src') === source) {
+              element('playing-title').textContent = updated.title;
+              element('playing-artist').textContent = updated.artist;
+            }
+            feedback.textContent = 'Song details saved.';
+            await refresh(true);
+          } catch (error) { message.textContent = error.message; }
+          finally { save.disabled = cancel.disabled = false; }
+        };
+        row.append(editor);
+        titleInput.focus();
+      };
+      remove.onclick = async () => {
+        if (!window.confirm('Permanently delete “' + song.title + '”?')) return;
+        menu.open = false;
+        remove.disabled = true;
+        try {
+          await request(endpoint, { method: 'DELETE' });
+          if (playingMedia.firstElementChild?.getAttribute('src') === source) element('close-player').click();
+          feedback.textContent = 'Song deleted.';
+          await refresh(true);
+        } catch (error) { feedback.textContent = error.message; }
+        finally { remove.disabled = false; }
+      };
+    } else {
+      row.append(action, download);
+    }
   }
   return row;
+}
+
+function editSongField(form, text, value, maxLength) {
+  const label = document.createElement('label');
+  label.textContent = text;
+  const input = document.createElement('input');
+  input.value = value;
+  input.maxLength = maxLength;
+  input.required = true;
+  label.append(input);
+  form.append(label);
+  return input;
 }
 
 const officialReleases = [
@@ -409,7 +495,7 @@ async function refresh(signedIn) {
   ]) {
     const list = element(target);
     const feedback = target.startsWith('profile-') ? element('profile-release-status') : status;
-    list.replaceChildren(...songs.map(song => songRow(song, editable, feedback)));
+    list.replaceChildren(...songs.map(song => songRow(song, editable, feedback, target.startsWith('profile-'))));
     if (!songs.length) {
       const message = document.createElement('li');
       message.textContent = empty;
