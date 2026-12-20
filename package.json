@@ -1,1 +1,32 @@
-{"name":"2005-music","private":true,"type":"module","scripts":{"start":"node server.mjs"},"dependencies":{"express":"5.2.1","express-session":"1.18.2","connect-pg-simple":"10.0.0","passport":"0.7.0","passport-google-oauth20":"2.0.0","pg":"8.16.3"}}
+{
+  "name": "2005-music",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "postinstall": "node node_modules/vite/bin/vite.js build"
+  },
+  "dependencies": {
+    "@paper-design/shaders-react": "0.0.84",
+    "@tailwindcss/vite": "4.3.5",
+    "connect-pg-simple": "10.0.0",
+    "express": "5.2.1",
+    "express-session": "1.18.2",
+    "lucide-react": "1.94.0",
+    "passport": "0.7.0",
+    "passport-google-oauth20": "2.0.0",
+    "pg": "8.16.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "vite": "6.4.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
+  }
+}
