@@ -5,6 +5,8 @@ import passport from 'passport';
 import { Strategy } from 'passport-google-oauth20';
 import pg from 'pg';
 import { fileURLToPath } from 'node:url';
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 
 const app = express();
 const origin = process.env.RENDER_EXTERNAL_URL || 'http://localhost:10000';
@@ -43,11 +45,54 @@ if (ready) {
   }, (_token, _refresh, profile, done) => done(null, { id: profile.id, name: profile.displayName })));
   app.use(passport.initialize(), passport.session());
   app.get('/auth/google', passport.authenticate('google', { scope: ['openid', 'profile'], prompt: 'select_account' }));
-  app.get('/auth/google/callback', passport.authenticate('google', { failureRedirect: '/?signin=failed#publish' }),
+  app.get('/auth/google/callback', passport.authenticate('google', { failureRedirect: '/?signin=failed#sign-in' }),
     (_req, res) => res.redirect('/#publish'));
 
   const account = (req, res, next) => req.user ? next() : res.sendStatus(401);
   const sameOrigin = (req, res, next) => req.get('origin') === origin ? next() : res.sendStatus(403);
+  await pool.query(`CREATE TABLE IF NOT EXISTS music_accounts (
+    username text PRIMARY KEY, id uuid UNIQUE NOT NULL DEFAULT gen_random_uuid(),
+    salt text NOT NULL, password_hash text NOT NULL
+  )`);
+  const derivePassword = promisify(scrypt);
+  const attempts = new Map();
+  setInterval(() => {
+    for (const [ip, entry] of attempts) if (entry.until <= Date.now()) attempts.delete(ip);
+  }, 60000).unref();
+  function limitAccounts(req, res, next) {
+    const now = Date.now();
+    let entry = attempts.get(req.ip);
+    if (!entry || entry.until <= now) {
+      if (attempts.size >= 10000 && !attempts.has(req.ip)) return res.sendStatus(429);
+      entry = { count: 0, until: now + 600000 };
+      attempts.set(req.ip, entry);
+    }
+    if (++entry.count > 12) return res.status(429).json({ error: 'Too many tries. Wait a few minutes.' });
+    next();
+  }
+  app.post('/api/local-account/:action', sameOrigin, limitAccounts, express.json({ limit: '2kb' }), async (req, res, next) => {
+    const action = req.params.action;
+    if (action !== 'register' && action !== 'login') return res.sendStatus(404);
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
+    const password = req.body?.password;
+    if (!/^[a-z0-9_-]{3,32}$/.test(username) || typeof password !== 'string' || password.length < 12 || password.length > 128) {
+      return res.status(400).json({ error: 'Use a 3–32 character username and a password of 12–128 characters.' });
+    }
+    let row;
+    if (action === 'register') {
+      const salt = randomBytes(16).toString('hex');
+      const hash = await derivePassword(password, salt, 64);
+      ({ rows: [row] } = await pool.query('INSERT INTO music_accounts(username,salt,password_hash) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id', [username, salt, hash.toString('hex')]));
+      if (!row) return res.status(409).json({ error: 'That username is already taken.' });
+    } else {
+      ({ rows: [row] } = await pool.query('SELECT id,salt,password_hash FROM music_accounts WHERE username=$1', [username]));
+      const hash = await derivePassword(password, row?.salt ?? '0'.repeat(32), 64);
+      if (!row || !timingSafeEqual(hash, Buffer.from(row.password_hash, 'hex'))) {
+        return res.status(401).json({ error: 'Incorrect username or password.' });
+      }
+    }
+    req.login({ id: 'local:' + row.id, name: username }, error => error ? next(error) : res.sendStatus(204));
+  });
   const validId = (req, res, next) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(req.params.id) ? next() : res.sendStatus(404);
   app.get('/api/account', (req, res) => res.json({ enabled: true, user: req.user ? { name: req.user.name } : null }));
   app.post('/api/sign-out', sameOrigin, account, (req, res, next) => req.logout(error => {
