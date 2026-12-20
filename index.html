@@ -198,7 +198,7 @@
     .release-list h3 { margin: 0; font-size: 1rem; }
     .release-list li:last-child { border-bottom: 0; padding-bottom: .15rem; }
     @media (max-width: 540px) { .publish-form { grid-template-columns: minmax(0, 1fr); } .publish-submit { justify-self: stretch; } }
-    .playlist-layout { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 1rem; margin-top: 1.45rem; }
+    .playlist-layout { display: grid; grid-template-columns: minmax(12rem, .65fr) minmax(0, 1.35fr); align-items: start; gap: 1rem; margin-top: 1.45rem; }
     .playlist-card { min-width: 0; padding: clamp(1rem, 3vw, 1.4rem); border: 1px solid var(--border); border-radius: .85rem; background: #151412; }
     .playlist-card h3 { margin: 0 0 .9rem; font-size: 1.03rem; }
     .playlist-card label { display: block; margin-bottom: .4rem; color: var(--muted); font-size: .85rem; font-weight: 650; }
@@ -206,6 +206,19 @@
     .playlist-card .controls input { flex: 1 1 12rem; min-width: 0; }
     .playlist-card select { width: 100%; margin-bottom: .85rem; }
     .playlist-card button { font-weight: 700; }
+    .playlist-create { display: grid; gap: .65rem; }
+    .playlist-create input { width: 100%; min-width: 0; }
+    .playlist-create button { justify-self: start; }
+    .playlist-side form { border-top: 1px solid var(--border); padding-top: .9rem; }
+    .playlist-side select[hidden] + form { border-top: 0; padding-top: 0; }
+    .playlist-current { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; margin-bottom: .9rem; }
+    .playlist-current h3 { margin: 0; overflow-wrap: anywhere; }
+    .playlist-current small { flex-shrink: 0; }
+    .playlist-empty { margin: .85rem 0 0; color: var(--muted); }
+    #playlist-status:empty { display: none; }
+    .playlist-track { align-items: flex-start; }
+    .playlist-track > div { min-width: 0; }
+    .playlist-track-links { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; padding-top: .5rem; font-size: .85rem; }
     .playlist-card #playlist-status { margin: .8rem 0 0; font-size: .85rem; }
     .playlist-card iframe { display: block; }
     @media (max-width: 700px) { .playlist-layout { grid-template-columns: minmax(0, 1fr); } }
@@ -214,8 +227,8 @@
     .profile-categories .controls { margin: 0 0 .8rem; }
     .profile-categories .release-list { margin-top: 0; }
     #profile-release-status:empty { display: none; }
-    .settings-page-header { display: grid; gap: .85rem; margin-bottom: 1.25rem; }
-    .settings-page-header .settings-back { justify-self: start; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border); border-radius: 50%; font-size: 1.4rem; line-height: 1; text-decoration: none; }
+    .settings-page-header { display: flex; align-items: center; gap: .85rem; margin-bottom: 1.25rem; }
+    .settings-page-header .settings-back { flex: 0 0 2.75rem; display: grid; place-items: center; height: 2.75rem; border: 1px solid var(--border); border-radius: 50%; font-size: 1.4rem; line-height: 1; text-decoration: none; }
     .settings-back:hover { border-color: var(--orange); }
     .settings-page-header h2 { margin: 0; }
     .profile-settings { border-top: 1px solid var(--border); padding-top: 1.25rem; }
@@ -318,20 +331,23 @@
   <section class="library" id="my-library" aria-label="Your playlist library" hidden>
       <section class="panel" aria-labelledby="playlist-title">
         <h2 id="playlist-title">My Library</h2>
-        <p>Make playlists without an account. They’re saved in this browser.</p>
+        <p>Your playlists are saved in this browser.</p>
         <div class="playlist-layout">
-          <section class="playlist-card" aria-labelledby="new-playlist-title">
-            <h3 id="new-playlist-title">Create a playlist</h3>
-            <label for="playlist-name">Playlist name</label>
-            <form class="controls" id="create-playlist">
+          <section class="playlist-card playlist-side" aria-labelledby="saved-playlists-title">
+            <h3 id="saved-playlists-title">Playlists</h3>
+            <label for="playlists" id="playlist-label" hidden>Active playlist</label>
+            <select id="playlists" hidden></select>
+            <form class="playlist-create" id="create-playlist">
+              <label for="playlist-name">New playlist</label>
               <input id="playlist-name" placeholder="Name your playlist" maxlength="60" required>
               <button type="submit">Create playlist</button>
             </form>
           </section>
-          <section class="playlist-card" aria-labelledby="saved-playlists-title">
-            <h3 id="saved-playlists-title">Your playlists</h3>
-            <label for="playlists" id="playlist-label" hidden>Active playlist</label>
-            <select id="playlists" hidden></select>
+          <section class="playlist-card" aria-labelledby="active-playlist-title">
+            <div class="playlist-current">
+              <h3 id="active-playlist-title">Tracks</h3>
+              <small id="active-playlist-count"></small>
+            </div>
             <form id="add-track" hidden>
               <label for="track-link">Spotify track link</label>
               <div class="controls">
@@ -340,7 +356,8 @@
               </div>
             </form>
             <p id="playlist-status" role="status"></p>
-            <ul id="playlist-tracks"></ul>
+            <p class="playlist-empty" id="playlist-empty"></p>
+            <ul id="playlist-tracks" aria-label="Playlist tracks"></ul>
           </section>
         </div>
         <div class="library-sign-in">
@@ -584,6 +601,7 @@
 
     function trackRow(track, playlist, index) {
       const row = document.createElement('li');
+      row.className = 'playlist-track';
       const legacy = typeof track === 'number';
       const id = legacy ? null : track.id;
       if (!legacy && !spotifyId.test(id)) return row;
@@ -603,16 +621,20 @@
         player.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
         details.append(player);
       }
-      details.append(link);
       details.style.flex = '1';
       const remove = document.createElement('button');
+      remove.type = 'button';
       remove.textContent = 'Remove';
       remove.setAttribute('aria-label', 'Remove track ' + (index + 1));
       remove.onclick = () => {
         playlist.tracks.splice(index, 1);
         save('Track removed.');
       };
-      row.append(details, remove);
+      const tools = document.createElement('div');
+      tools.className = 'playlist-track-links';
+      tools.append(link, remove);
+      details.append(tools);
+      row.append(details);
       return row;
     }
 
@@ -623,7 +645,13 @@
       picker.replaceChildren(...playlists.map((item, index) => new Option(item.name, index)));
       if (playlist) picker.value = active;
       element('playlist-tracks').replaceChildren(...(playlist?.tracks ?? []).map((track, index) => trackRow(track, playlist, index)));
-      element('playlist-status').textContent = playlist ? 'Editing ' + playlist.name + '.' : 'Create a playlist to start adding tracks.';
+      const count = playlist?.tracks.length ?? 0;
+      element('active-playlist-title').textContent = playlist?.name ?? 'Tracks';
+      element('active-playlist-count').textContent = playlist ? count + (count === 1 ? ' track' : ' tracks') : '';
+      const empty = element('playlist-empty');
+      empty.hidden = count > 0;
+      empty.textContent = playlist ? 'This playlist is empty. Add a track to get started.' : 'Create a playlist to start adding tracks.';
+      element('playlist-status').textContent = '';
     }
 
     element('create-playlist').onsubmit = event => {
@@ -734,7 +762,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=photo-crop"></script>
+  <script type="module" src="./releases.js?v=library-layout"></script>
 </body>
 </html>
 
