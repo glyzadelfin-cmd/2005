@@ -88,6 +88,8 @@ if (ready) {
       const hash = await derivePassword(password, salt, 64);
       ({ rows: [row] } = await pool.query('INSERT INTO music_accounts(username,salt,password_hash) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id', [username, salt, hash.toString('hex')]));
       if (!row) return res.status(409).json({ error: 'That username is already taken.' });
+      if (req.is('application/x-www-form-urlencoded')) return res.redirect(303, '/?registered=1#sign-in');
+      return res.sendStatus(204);
     } else {
       ({ rows: [row] } = await pool.query('SELECT id,salt,password_hash FROM music_accounts WHERE username=$1', [username]));
       const hash = await derivePassword(password, row?.salt ?? '0'.repeat(32), 64);
