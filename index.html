@@ -225,6 +225,17 @@
     .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
     .profile-heading { display: flex; align-items: center; gap: .9rem; min-width: 0; }
     .profile-heading h2 { overflow-wrap: anywhere; }
+    .profile-heading #profile-settings-toggle { margin-inline-start: auto; flex: 0 0 auto; }
+    .song-menu { position: relative; }
+    .song-menu summary { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border); border-radius: 50%; cursor: pointer; list-style: none; }
+    .song-menu summary::-webkit-details-marker { display: none; }
+    .song-menu[open] summary, .song-menu summary:hover { border-color: var(--orange); }
+    .song-menu-actions { position: absolute; inset-inline-end: 0; top: calc(100% + .35rem); z-index: 5; min-width: 10rem; display: grid; gap: .2rem; padding: .35rem; background: #211d19; border: 1px solid var(--border); border-radius: .65rem; }
+    .song-menu-actions button, .song-menu-actions a { display: block; padding: .6rem .7rem; text-align: start; background: transparent; border: 0; border-radius: .35rem; color: var(--text); text-decoration: none; }
+    .song-menu-actions button:hover, .song-menu-actions a:hover { background: #36271b; }
+    .song-menu-actions .delete-song { color: #ffa7a7; }
+    .song-edit { flex-basis: 100%; padding: .9rem; background: #131211; border-radius: .65rem; }
+    .song-edit .controls { margin: 0; }
     .profile-settings input[type="file"] { padding: .55rem; }
     @media (max-width: 560px) { .profile-settings-grid { grid-template-columns: 1fr; } }
     .profile-preview-copy { display: grid; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
@@ -400,12 +411,12 @@
       <div class="profile-heading">
         <span id="profile-avatar" class="profile-avatar" aria-hidden="true" hidden></span>
         <h2 id="profile-title">Welcome to 2005 Music</h2>
+        <button type="button" id="profile-settings-toggle" aria-expanded="false" aria-controls="profile-settings" hidden>Settings</button>
       </div>
       <p id="profile-message" role="status">Checking your account…</p>
       <p id="profile-bio" hidden></p>
       <div class="controls" id="profile-actions" hidden>
         <a class="library-link" href="#publish">Publish music</a>
-        <button type="button" id="profile-settings-toggle" aria-expanded="false" aria-controls="profile-settings" hidden>Settings</button>
       </div>
       <section class="profile-settings" id="profile-settings" aria-label="Profile settings" hidden>
         <div class="controls settings-tabs" role="group" aria-label="Settings sections">
@@ -693,7 +704,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=own-releases"></script>
+  <script type="module" src="./releases.js?v=manage-songs"></script>
 </body>
 </html>
 
