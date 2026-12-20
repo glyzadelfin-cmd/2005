@@ -46,7 +46,7 @@ if (ready) {
   app.use(passport.initialize(), passport.session());
   app.get('/auth/google', passport.authenticate('google', { scope: ['openid', 'profile'], prompt: 'select_account' }));
   app.get('/auth/google/callback', passport.authenticate('google', { failureRedirect: '/?signin=failed#sign-in' }),
-    (_req, res) => res.redirect('/#publish'));
+    (_req, res) => res.redirect('/#profile'));
 
   const account = (req, res, next) => req.user ? next() : res.sendStatus(401);
   const sameOrigin = (req, res, next) => req.get('origin') === origin ? next() : res.sendStatus(403);
@@ -99,7 +99,7 @@ if (ready) {
     }
     req.login({ id: 'local:' + row.id, name: username }, error => {
       if (error) return next(error);
-      if (req.is('application/x-www-form-urlencoded')) return res.redirect(303, '/#publish');
+      if (req.is('application/x-www-form-urlencoded')) return res.redirect(303, '/#profile');
       res.sendStatus(204);
     });
   });
