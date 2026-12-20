@@ -78,7 +78,7 @@ element('close-player')?.addEventListener('click', () => {
   playbackTrigger = null;
 });
 
-function trackPlayButton(title, artist, source, video = false) {
+function trackPlayButton(title, artist, source) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'track-play';
@@ -88,26 +88,19 @@ function trackPlayButton(title, artist, source, video = false) {
     playbackTrigger = button;
     const current = playingMedia.firstElementChild;
     if (current?.getAttribute('src') === source) {
-      if (!video) current.play().catch(() => {});
+      current.play().catch(() => {});
       return;
     }
     clearPlayingMedia();
     element('playing-title').textContent = title;
     element('playing-artist').textContent = artist;
-    const player = document.createElement(video ? 'iframe' : 'audio');
+    const player = document.createElement('audio');
     player.src = source;
-    if (video) {
-      player.title = title + ' by ' + artist;
-      player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      player.allowFullscreen = true;
-      player.referrerPolicy = 'strict-origin-when-cross-origin';
-    } else {
-      player.controls = true;
-      player.setAttribute('aria-label', title);
-    }
+    player.controls = true;
+    player.setAttribute('aria-label', title);
     playingMedia.append(player);
     miniPlayer.hidden = false;
-    if (!video) player.play().catch(() => {});
+    player.play().catch(() => {});
   };
   return button;
 }
@@ -217,9 +210,14 @@ function catalogRow(title, subtitle, action, select) {
 
 function officialRows(releases, matchesTrack = () => true) {
   return releases.flatMap(release => release.tracks.filter(track => matchesTrack(track, release)).map(track => {
-    const row = catalogRow(track.title, [release.artist, release.title, 'YouTube'].filter(Boolean).join(' · '));
-    row.append(trackPlayButton(track.title, release.artist,
-      'https://www.youtube-nocookie.com/embed/' + track.video + '?autoplay=1', true));
+    const row = catalogRow(track.title, [release.artist, release.title].filter(Boolean).join(' · '));
+    const source = document.createElement('a');
+    source.href = 'https://www.youtube.com/watch?v=' + track.video;
+    source.target = '_blank';
+    source.rel = 'noopener';
+    source.textContent = 'YouTube source';
+    source.setAttribute('aria-label', 'Open the YouTube source for ' + track.title + ' by ' + release.artist);
+    row.append(source);
     const artwork = document.createElement('img');
     artwork.className = 'track-artwork';
     artwork.src = 'https://i.ytimg.com/vi/' + track.video + '/default.jpg';
