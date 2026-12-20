@@ -215,7 +215,8 @@
     .profile-categories .release-list { margin-top: 0; }
     #profile-release-status:empty { display: none; }
     .settings-page-header { display: grid; gap: .85rem; margin-bottom: 1.25rem; }
-    .settings-page-header > a { justify-self: start; font-size: .9rem; }
+    .settings-page-header .settings-back { justify-self: start; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border); border-radius: 50%; font-size: 1.4rem; line-height: 1; text-decoration: none; }
+    .settings-back:hover { border-color: var(--orange); }
     .settings-page-header h2 { margin: 0; }
     .profile-settings { border-top: 1px solid var(--border); padding-top: 1.25rem; }
     .profile-settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: clamp(1rem, 4vw, 2rem); }
@@ -443,7 +444,7 @@
   <section class="library" id="settings" aria-labelledby="settings-title" hidden>
     <div class="panel">
       <div class="settings-page-header">
-        <a href="#profile">← Back to Profile</a>
+        <a class="settings-back" href="#profile" aria-label="Back to Profile" title="Back to Profile"><span aria-hidden="true">←</span></a>
         <h2 id="settings-title">Settings</h2>
       </div>
       <p id="settings-account-status" role="status">Checking your account…</p>
