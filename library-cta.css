@@ -7,7 +7,7 @@
   --color-foreground: var(--text, #f8f5eb);
   --color-muted-foreground: var(--muted, #c8c3b5);
   --color-border: var(--border, #302e28);
-  --color-primary: var(--gold, #c09842);
+  --color-primary: var(--gold, #ad7947);
   --color-primary-foreground: #16130c;
   --font-serif: Barlow, system-ui, sans-serif;
 }
