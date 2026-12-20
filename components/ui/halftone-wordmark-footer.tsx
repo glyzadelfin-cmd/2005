@@ -50,7 +50,7 @@ function DotWordmark({ text, font, ink, warm, gap, crop, interactive }: {
     function draw(now: number) {
       frame = 0
       context!.clearRect(0, 0, width, height)
-      const ripple = ring && motion() ? (now - ring.start) * .38 : -1
+      const ripple = ring && motion() ? Math.max(0, now - ring.start) * .38 : -1
       for (const dot of dots) {
         let x = dot.x
         let y = dot.y
