@@ -20,6 +20,7 @@ for (const file of ['index.html', 'studio-hero.jpg', 'releases.js']) {
     res.sendFile(fileURLToPath(new URL(file, import.meta.url))));
 }
 app.get('/health', (_req, res) => res.sendStatus(200));
+app.use('/library-ui', express.static(fileURLToPath(new URL('./dist/library-ui/', import.meta.url))));
 app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
 const youtubeChannels = new Map([
