@@ -214,7 +214,10 @@
     .profile-categories .controls { margin: 0 0 .8rem; }
     .profile-categories .release-list { margin-top: 0; }
     #profile-release-status:empty { display: none; }
-    .profile-settings { border-top: 1px solid var(--border); padding-block: 1.25rem; }
+    .settings-page-header { display: grid; gap: .85rem; margin-bottom: 1.25rem; }
+    .settings-page-header > a { justify-self: start; font-size: .9rem; }
+    .settings-page-header h2 { margin: 0; }
+    .profile-settings { border-top: 1px solid var(--border); padding-top: 1.25rem; }
     .profile-settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .75fr); align-items: start; gap: clamp(1rem, 4vw, 2rem); }
     .settings-tabs { margin: 0 0 1.25rem; }
     .settings-tabs button[aria-pressed="true"] { color: #151412; background: var(--orange); border-color: var(--orange); }
@@ -225,7 +228,8 @@
     .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
     .profile-heading { display: flex; align-items: center; gap: .9rem; min-width: 0; }
     .profile-heading h2 { overflow-wrap: anywhere; }
-    .profile-heading #profile-settings-toggle { margin-inline-start: auto; flex: 0 0 auto; }
+    .profile-heading .settings-icon:not([hidden]) { margin-inline-start: auto; flex: 0 0 2.75rem; height: 2.75rem; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; font-size: 1.35rem; text-decoration: none; }
+    .settings-icon:hover { border-color: var(--orange); }
     .song-menu { position: relative; }
     .song-menu summary { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border); border-radius: 50%; cursor: pointer; list-style: none; }
     .song-menu summary::-webkit-details-marker { display: none; }
@@ -411,14 +415,34 @@
       <div class="profile-heading">
         <span id="profile-avatar" class="profile-avatar" aria-hidden="true" hidden></span>
         <h2 id="profile-title">Welcome to 2005 Music</h2>
-        <button type="button" id="profile-settings-toggle" aria-expanded="false" aria-controls="profile-settings" hidden>Settings</button>
+        <a class="settings-icon" id="profile-settings-link" href="#settings" aria-label="Settings" title="Settings" hidden><span aria-hidden="true">⚙︎</span></a>
       </div>
       <p id="profile-message" role="status">Checking your account…</p>
       <p id="profile-bio" hidden></p>
       <div class="controls" id="profile-actions" hidden>
         <a class="library-link" href="#publish">Publish music</a>
       </div>
-      <section class="profile-settings" id="profile-settings" aria-label="Profile settings" hidden>
+      <a class="library-link" id="profile-sign-in" href="#sign-in" hidden>Sign in</a>
+      <div class="profile-categories" id="profile-releases" hidden>
+        <div class="controls" role="group" aria-label="Release categories">
+          <button type="button" data-release-category="released" aria-controls="category-released" aria-pressed="true">Released</button>
+          <button type="button" data-release-category="drafts" aria-controls="category-drafts" aria-pressed="false">Drafts</button>
+        </div>
+        <p id="profile-release-status" role="status"></p>
+        <section class="release-list" id="category-released"><h3>My released songs</h3><ul id="profile-released"></ul></section>
+        <section class="release-list" id="category-drafts" hidden><h3>My private drafts</h3><ul id="profile-drafts"></ul></section>
+      </div>
+    </div>
+  </section>
+  <section class="library" id="settings" aria-labelledby="settings-title" hidden>
+    <div class="panel">
+      <div class="settings-page-header">
+        <a href="#profile">← Back to Profile</a>
+        <h2 id="settings-title">Settings</h2>
+      </div>
+      <p id="settings-account-status" role="status">Checking your account…</p>
+      <a class="library-link" id="settings-sign-in" href="#sign-in" hidden>Sign in</a>
+      <div class="profile-settings" id="profile-settings" hidden>
         <div class="controls settings-tabs" role="group" aria-label="Settings sections">
           <button type="button" id="settings-personal-tab" aria-controls="settings-personal" aria-pressed="true">Profile</button>
           <button type="button" id="settings-password-tab" aria-controls="settings-password" aria-pressed="false">Password</button>
@@ -460,16 +484,6 @@
             <p class="auth-feedback">Manage your password in your <a href="https://myaccount.google.com/security" target="_blank" rel="noopener">Google Account</a>.</p>
           </section>
         </div>
-      </section>
-      <a class="library-link" id="profile-sign-in" href="#sign-in" hidden>Sign in</a>
-      <div class="profile-categories" id="profile-releases" hidden>
-        <div class="controls" role="group" aria-label="Release categories">
-          <button type="button" data-release-category="released" aria-controls="category-released" aria-pressed="true">Released</button>
-          <button type="button" data-release-category="drafts" aria-controls="category-drafts" aria-pressed="false">Drafts</button>
-        </div>
-        <p id="profile-release-status" role="status"></p>
-        <section class="release-list" id="category-released"><h3>My released songs</h3><ul id="profile-released"></ul></section>
-        <section class="release-list" id="category-drafts" hidden><h3>My private drafts</h3><ul id="profile-drafts"></ul></section>
       </div>
     </div>
   </section>
@@ -626,9 +640,10 @@
     function showPage() {
       const hash = window.location.hash.slice(1);
       const releaseId = hash.match(/^release\/([A-Za-z0-9]{22})$/)?.[1];
-      const page = releaseId ? 'release' : ['search', 'my-library', 'publish', 'profile', 'sign-in', 'create-account-page'].includes(hash) ? hash : 'home';
+      const page = releaseId ? 'release' : ['search', 'my-library', 'publish', 'profile', 'settings', 'sign-in', 'create-account-page'].includes(hash) ? hash : 'home';
       element('sign-in').hidden = page !== 'sign-in';
       element('profile').hidden = page !== 'profile';
+      element('settings').hidden = page !== 'settings';
       element('create-account-page').hidden = page !== 'create-account-page';
       element('home').hidden = page !== 'home';
       const miniPlayer = element('mini-player');
@@ -650,7 +665,7 @@
         player.removeAttribute('src');
       }
       for (const link of document.querySelectorAll('.nav-links a')) {
-        if (link.hash === '#' + page) link.setAttribute('aria-current', 'page');
+        if (link.hash === '#' + (page === 'settings' ? 'profile' : page)) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
       }
       window.scrollTo(0, 0);
@@ -704,7 +719,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=manage-songs"></script>
+  <script type="module" src="./releases.js?v=settings-page"></script>
 </body>
 </html>
 
