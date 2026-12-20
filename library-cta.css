@@ -3,11 +3,11 @@
 @import "tailwindcss/utilities.css" layer(utilities) prefix(cta);
 
 @theme inline {
-  --color-card: var(--surface, #191919);
+  --color-card: var(--surface, #121212);
   --color-foreground: var(--text, #f8f5eb);
   --color-muted-foreground: var(--muted, #c8c3b5);
-  --color-border: var(--border, #3b3932);
-  --color-primary: var(--gold, #dfb34f);
+  --color-border: var(--border, #302e28);
+  --color-primary: var(--gold, #c09842);
   --color-primary-foreground: #16130c;
   --font-serif: Barlow, system-ui, sans-serif;
 }
