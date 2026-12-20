@@ -405,8 +405,7 @@ async function refresh(signedIn) {
     ['home-songs', publicSongs.slice(0, 6), false, 'No community releases yet.'],
     ['my-songs', privateSongs, true, 'No releases yet.'],
     ['profile-released', privateSongs.filter(song => song.published), true, 'You haven’t released any songs yet.'],
-    ['profile-drafts', privateSongs.filter(song => !song.published), true, 'No private drafts yet.'],
-    ['profile-public', publicSongs, false, 'No published songs yet.']
+    ['profile-drafts', privateSongs.filter(song => !song.published), true, 'No private drafts yet.']
   ]) {
     const list = element(target);
     const feedback = target.startsWith('profile-') ? element('profile-release-status') : status;
