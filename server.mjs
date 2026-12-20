@@ -1,0 +1,110 @@
+import express from 'express';
+import session from 'express-session';
+import pgStore from 'connect-pg-simple';
+import passport from 'passport';
+import { Strategy } from 'passport-google-oauth20';
+import pg from 'pg';
+import { fileURLToPath } from 'node:url';
+
+const app = express();
+const origin = process.env.RENDER_EXTERNAL_URL || 'http://localhost:10000';
+const { DATABASE_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, SESSION_SECRET } = process.env;
+const ready = Boolean(DATABASE_URL && GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET && SESSION_SECRET?.length >= 32);
+const limit = 10 * 1024 * 1024;
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+for (const file of ['index.html', 'studio-hero.jpg', 'releases.js']) {
+  app.get(file === 'index.html' ? ['/', '/index.html'] : '/' + file, (_req, res) =>
+    res.sendFile(fileURLToPath(new URL(file, import.meta.url))));
+}
+app.get('/health', (_req, res) => res.sendStatus(200));
+app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
+if (ready) {
+  const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 4, connectionTimeoutMillis: 10000 });
+  await pool.query(`CREATE TABLE IF NOT EXISTS original_songs (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id text NOT NULL,
+    title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
+    artist text NOT NULL CHECK (char_length(artist) BETWEEN 1 AND 100),
+    audio bytea NOT NULL CHECK (octet_length(audio) BETWEEN 1 AND 10485760),
+    published boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  const Store = pgStore(session);
+  app.use(session({
+    name: 'music_session', secret: SESSION_SECRET, store: new Store({ pool, createTableIfMissing: true }),
+    resave: false, saveUninitialized: false,
+    cookie: { httpOnly: true, secure: origin.startsWith('https:'), sameSite: 'lax', maxAge: 604800000 }
+  }));
+  passport.serializeUser((user, done) => done(null, user));
+  passport.deserializeUser((user, done) => done(null, user));
+  passport.use(new Strategy({
+    clientID: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET,
+    callbackURL: origin + '/auth/google/callback', state: true
+  }, (_token, _refresh, profile, done) => done(null, { id: profile.id, name: profile.displayName })));
+  app.use(passport.initialize(), passport.session());
+  app.get('/auth/google', passport.authenticate('google', { scope: ['openid', 'profile'], prompt: 'select_account' }));
+  app.get('/auth/google/callback', passport.authenticate('google', { failureRedirect: '/?signin=failed#publish' }),
+    (_req, res) => res.redirect('/#publish'));
+
+  const account = (req, res, next) => req.user ? next() : res.sendStatus(401);
+  const sameOrigin = (req, res, next) => req.get('origin') === origin ? next() : res.sendStatus(403);
+  const validId = (req, res, next) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(req.params.id) ? next() : res.sendStatus(404);
+  app.get('/api/account', (req, res) => res.json({ enabled: true, user: req.user ? { name: req.user.name } : null }));
+  app.post('/api/sign-out', sameOrigin, account, (req, res, next) => req.logout(error => {
+    if (error) return next(error);
+    req.session.destroy(error => error ? next(error) : res.clearCookie('music_session').sendStatus(204));
+  }));
+  app.get('/api/songs', async (_req, res) => {
+    const result = await pool.query('SELECT id,title,artist FROM original_songs WHERE published ORDER BY created_at DESC LIMIT 100');
+    res.json(result.rows);
+  });
+  app.get('/api/my-songs', account, async (req, res) => {
+    const result = await pool.query('SELECT id,title,artist,published FROM original_songs WHERE owner_id=$1 ORDER BY created_at DESC', [req.user.id]);
+    res.json(result.rows);
+  });
+  app.post('/api/songs', sameOrigin, account, express.raw({ type: 'audio/mpeg', limit }), async (req, res) => {
+    const title = typeof req.query.title === 'string' ? req.query.title.trim() : '';
+    const artist = typeof req.query.artist === 'string' ? req.query.artist.trim() : '';
+    const audio = req.body;
+    if (!title || title.length > 120 || !artist || artist.length > 100 || !Buffer.isBuffer(audio)
+      || audio.length < 4 || !(audio.subarray(0, 3).toString() === 'ID3' || (audio[0] === 255 && (audio[1] & 224) === 224))) {
+      return res.status(400).json({ error: 'Enter a title and artist and choose an MP3 file.' });
+    }
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN');
+      await db.query('SELECT pg_advisory_xact_lock(2005001)');
+      const { rows: [usage] } = await db.query(`SELECT coalesce(sum(octet_length(audio)),0) AS bytes,
+        count(*) FILTER (WHERE owner_id=$1) AS songs FROM original_songs`, [req.user.id]);
+      if (Number(usage.songs) >= 10 || Number(usage.bytes) + audio.length > 200 * 1024 * 1024) {
+        await db.query('ROLLBACK');
+        return res.status(409).json({ error: 'The free storage limit has been reached.' });
+      }
+      const { rows: [song] } = await db.query('INSERT INTO original_songs(owner_id,title,artist,audio) VALUES ($1,$2,$3,$4) RETURNING id', [req.user.id,title,artist,audio]);
+      await db.query('COMMIT');
+      res.status(201).json(song);
+    } catch (error) {
+      await db.query('ROLLBACK');
+      throw error;
+    } finally { db.release(); }
+  });
+  app.patch('/api/songs/:id', sameOrigin, account, validId, express.json({ limit: '1kb' }), async (req, res) => {
+    if (typeof req.body?.published !== 'boolean') return res.sendStatus(400);
+    const result = await pool.query('UPDATE original_songs SET published=$1 WHERE id=$2 AND owner_id=$3',
+      [req.body.published,req.params.id,req.user.id]);
+    res.sendStatus(result.rowCount ? 204 : 404);
+  });
+  app.get('/api/songs/:id/audio', validId, async (req, res) => {
+    const { rows: [song] } = await pool.query('SELECT audio FROM original_songs WHERE id=$1 AND (published OR owner_id=$2)',
+      [req.params.id,req.user?.id ?? null]);
+    if (!song) return res.sendStatus(404);
+    res.set('X-Content-Type-Options','nosniff').type('audio/mpeg').send(song.audio);
+  });
+} else {
+  app.get('/api/account', (_req, res) => res.json({ enabled: false, user: null }));
+}
+app.use((error, _req, res, _next) => {
+  console.error('Request failed', error.code || error.name);
+  res.status(error.status === 413 ? 413 : 500).json({ error: error.status === 413 ? 'Choose an MP3 of 10 MB or less.' : 'The request could not be completed.' });
+});
+app.listen(Number(process.env.PORT || 10000), '0.0.0.0');
