@@ -105,36 +105,117 @@ function songRow(song, editable, feedback, audioSource = '/api/songs/' + song.id
   return row;
 }
 
+const audiusApi = 'https://api.audius.co/v1/tracks';
+
+async function getAudiusTracks(path, signal) {
+  const { data } = await request(audiusApi + path, { signal });
+  return data.filter(track => track.is_streamable && !track.is_stream_gated &&
+    /^[a-z0-9]+$/i.test(track.id) && track.title && track.user?.name &&
+    /^\/[a-z0-9_@.-]+\/[a-z0-9_.-]+$/i.test(track.permalink));
+}
+
+function audiusRow(track) {
+  const row = songRow({ title: track.title, artist: track.user.name }, false, null, audiusApi + '/' + track.id + '/stream');
+  const source = document.createElement('a');
+  source.href = 'https://audius.co' + track.permalink;
+  source.target = '_blank';
+  source.rel = 'noopener noreferrer';
+  source.textContent = 'On Audius';
+  source.setAttribute('aria-label', 'Open ' + track.title + ' on Audius');
+  row.append(source);
+  return row;
+}
+
 async function loadAudiusTracks() {
   const list = element('audius-tracks');
   if (!list) return;
-  const api = 'https://api.audius.co/v1/tracks';
   try {
-    const { data } = await request(api + '/trending?limit=20', { signal: AbortSignal.timeout(10000) });
-    const tracks = data.filter(track => track.is_streamable && !track.is_stream_gated &&
-      /^[a-z0-9]+$/i.test(track.id) && track.title && track.user?.name &&
-      /^\/[a-z0-9_@.-]+\/[a-z0-9_.-]+$/i.test(track.permalink)).slice(0, 6);
+    const tracks = await getAudiusTracks('/trending?limit=20', AbortSignal.timeout(10000));
     if (!tracks.length) {
       list.firstElementChild.textContent = 'No free-to-stream Audius tracks are available right now.';
       return;
     }
-    list.replaceChildren(...tracks.map(track => {
-      const row = songRow({ title: track.title, artist: track.user.name }, false, null, api + '/' + track.id + '/stream');
-      const source = document.createElement('a');
-      source.href = 'https://audius.co' + track.permalink;
-      source.target = '_blank';
-      source.rel = 'noopener noreferrer';
-      source.textContent = 'On Audius';
-      source.setAttribute('aria-label', 'Open ' + track.title + ' on Audius');
-      row.append(source);
-      return row;
-    }));
+    list.replaceChildren(...tracks.slice(0, 6).map(audiusRow));
   } catch {
     list.firstElementChild.textContent = 'Audius tracks are unavailable right now. Try refreshing.';
   }
 }
 
 loadAudiusTracks();
+
+const searchForm = element('music-search');
+if (searchForm) {
+  const genres = {
+    Trending: '/trending?limit=30',
+    Pop: '/trending?limit=30&genre=Pop',
+    'Hip-Hop': '/trending?limit=30&genre=Hip-Hop%2FRap',
+    Rock: '/trending?limit=30&genre=Rock',
+    'R&B': '/trending?limit=30&genre=R%26B%2FSoul',
+    Electronic: '/trending?limit=30&genre=Electronic',
+    Jazz: '/trending?limit=30&genre=Jazz',
+    'New releases': '/latest?limit=30'
+  };
+  const queryField = element('music-query');
+  const genreBar = element('genres');
+  const feedback = element('music-status');
+  const results = element('music-results');
+  let activeRequest;
+
+  async function browse(query, genre = 'Trending') {
+    activeRequest?.abort();
+    const controller = new AbortController();
+    activeRequest = controller;
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
+    for (const button of genreBar.children) {
+      button.setAttribute('aria-pressed', String(!query && button.textContent === genre));
+    }
+    results.replaceChildren();
+    feedback.textContent = 'Loading tracks…';
+    const path = query ? '/search?' + new URLSearchParams({ query, limit: '30' }) : genres[genre];
+    const [audius, community] = await Promise.allSettled([
+      getAudiusTracks(path, signal),
+      query ? request('/api/songs', { signal }) : []
+    ]);
+    if (controller.signal.aborted) return;
+    const needle = query.toLowerCase();
+    const local = (community.value ?? []).filter(song =>
+      song.title.toLowerCase().includes(needle) || song.artist.toLowerCase().includes(needle));
+    const rows = [...local.map(song => songRow(song)), ...(audius.value ?? []).map(audiusRow)];
+    results.replaceChildren(...rows);
+    const unavailable = [audius.status === 'rejected' && 'Audius', community.status === 'rejected' && '2005 Music'].filter(Boolean);
+    const count = rows.length;
+    feedback.textContent = [
+      count ? `${count} playable ${count === 1 ? 'track' : 'tracks'}.` : 'No playable tracks found.',
+      unavailable.length ? unavailable.join(' and ') + ' could not load. Try again.' : ''
+    ].filter(Boolean).join(' ');
+  }
+
+  function selectGenre(genre) {
+    queryField.value = '';
+    browse('', genre);
+  }
+
+  for (const genre of Object.keys(genres)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = genre;
+    button.setAttribute('aria-pressed', 'false');
+    button.onclick = () => selectGenre(genre);
+    genreBar.append(button);
+  }
+  for (const card of document.querySelectorAll('.genre-card')) {
+    card.addEventListener('click', () => selectGenre(card.dataset.genre));
+  }
+  searchForm.onsubmit = event => {
+    event.preventDefault();
+    browse(queryField.value.trim());
+  };
+  function startMusicSearch() {
+    if (location.hash === '#search' && !activeRequest) selectGenre('Trending');
+  }
+  window.addEventListener('hashchange', startMusicSearch);
+  startMusicSearch();
+}
 
 async function refresh(signedIn) {
   const [publicSongs, privateSongs] = await Promise.all([
