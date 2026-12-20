@@ -567,8 +567,8 @@ function showProfile(user) {
 }
 
 function connectProfileSettings(user) {
-  const toggle = element('profile-settings-toggle');
-  if (!toggle) return;
+  const link = element('profile-settings-link');
+  if (!link) return;
   const settings = element('profile-settings');
   const profileForm = element('edit-profile');
   const passwordForm = element('change-password');
@@ -624,14 +624,10 @@ function connectProfileSettings(user) {
     personalTab.onclick = () => select(true);
     passwordTab.onclick = () => select(false);
   }
-  toggle.hidden = false;
+  link.hidden = false;
+  settings.hidden = false;
   passwordForm.hidden = !user.canChangePassword;
   element('google-password-settings').hidden = user.canChangePassword !== false;
-  toggle.onclick = () => {
-    settings.hidden = !settings.hidden;
-    toggle.setAttribute('aria-expanded', String(!settings.hidden));
-    if (!settings.hidden) displayName.focus();
-  };
 
   function submitSettings(path, method, body) {
     return request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -689,6 +685,12 @@ function connectProfileSettings(user) {
 
 try {
   const { enabled, user } = await request('/api/account');
+  const settingsStatus = element('settings-account-status');
+  if (settingsStatus) {
+    settingsStatus.hidden = Boolean(user);
+    settingsStatus.textContent = 'Sign in to manage your settings.';
+    element('settings-sign-in').hidden = Boolean(user);
+  }
   element('profile-message').textContent = user ? 'This is your space to manage your music.' : 'Sign in to view your profile.';
   element('profile-actions').hidden = !user;
   element('profile-releases').hidden = !user;
@@ -699,7 +701,7 @@ try {
     const profileLink = document.querySelector('.nav-links a[href="#publish"]');
     profileLink.href = '#profile';
     profileLink.textContent = 'Profile';
-    if (location.hash === '#profile') profileLink.setAttribute('aria-current', 'page');
+    if (['#profile', '#settings'].includes(location.hash)) profileLink.setAttribute('aria-current', 'page');
     else profileLink.removeAttribute('aria-current');
   }
   status.textContent = enabled ? (user ? 'Signed in as ' + user.name : 'Sign in with Google to upload your music.') : 'Song uploads are awaiting account setup.';
@@ -725,6 +727,8 @@ try {
     element('home-songs').firstElementChild.textContent = 'Community releases are unavailable right now.';
   }
 } catch {
+  const settingsStatus = element('settings-account-status');
+  if (settingsStatus && !settingsStatus.hidden) settingsStatus.textContent = 'Could not load your account. Try refreshing.';
   if (element('home-songs').textContent.includes('Loading releases')) {
     element('home-songs').firstElementChild.textContent = 'Could not load community releases. Try refreshing.';
   }
