@@ -22,7 +22,13 @@
       color: var(--text);
     }
     * { box-sizing: border-box; }
-    body { margin: 0; }
+    body { margin: 0; min-height: 100svh; display: flex; flex-direction: column; }
+    main { flex: 1; }
+    .site-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem 2rem; padding: 1.35rem clamp(1rem, 6vw, 5rem); border-top: 1px solid var(--border); background: var(--surface); }
+    .footer-brand { color: var(--orange); font-family: Barlow, system-ui, sans-serif; font-weight: 800; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: .6rem 1.25rem; }
+    .footer-links a { color: var(--muted); text-decoration: none; }
+    .footer-links a:hover, .footer-links a:focus-visible { color: var(--orange); }
     .site-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1.5rem; padding: .7rem clamp(1rem, 6vw, 5rem); background: var(--surface); border-bottom: 1px solid var(--border); }
     .site-nav a { display: inline-block; padding: .55rem .65rem; border-radius: .45rem; color: var(--text); text-decoration: none; }
     .site-nav a:hover, .site-nav a:focus-visible { background: var(--control); color: var(--orange); }
@@ -31,8 +37,8 @@
     .wordmark-text strong { font-size: 1.62rem; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: lining-nums tabular-nums; }
     .wordmark-text small { font-size: .59rem; font-weight: 800; letter-spacing: .28em; color: var(--orange); text-transform: uppercase; }
     .nav-links { display: flex; flex-wrap: wrap; gap: .15rem; }
-    .nav-links a { display: inline-flex; align-items: center; gap: .5rem; border: 1px solid transparent; }
-    .nav-links a[aria-current="page"] { background: #382417; border-color: #754722; color: var(--orange); }
+    .nav-links a { display: inline-flex; align-items: center; gap: .5rem; }
+    .site-nav .nav-links a:is(:hover, :focus-visible, [aria-current="page"]) { background: none; color: var(--orange); }
     .search-icon { position: relative; width: .8rem; height: .8rem; border: 2px solid currentColor; border-radius: 50%; margin-right: .15rem; }
     .search-icon::after { content: ''; position: absolute; top: 82%; left: 82%; width: .4rem; height: 2px; background: currentColor; transform: rotate(45deg); transform-origin: left; }
     .hero {
@@ -151,6 +157,14 @@
       </section>
   </section>
   </main>
+  <footer class="site-footer">
+    <a href="#home" class="footer-brand">2005 Music</a>
+    <nav class="footer-links" aria-label="Footer navigation">
+      <a href="#home">Home</a>
+      <a href="#search">Search</a>
+      <a href="#my-library">My Library</a>
+    </nav>
+  </footer>
   <script>
     const genres = {
       Pop: ['Today’s Top Hits', '37i9dQZF1DXcBWIGoYBM5M'],
