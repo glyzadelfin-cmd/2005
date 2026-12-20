@@ -460,8 +460,23 @@ function connectProfileSettings(user) {
   const passwordStatus = element('change-password-status');
   const { displayName, bio } = profileForm.elements;
   const { currentPassword, newPassword, confirmPassword } = passwordForm.elements;
+  const previewName = element('profile-preview-name');
+  const previewBio = element('profile-preview-bio');
+  const previewAvatar = element('profile-preview-avatar');
+  function renderPreview() {
+    const name = displayName.value.trim() || 'Display name';
+    const about = bio.value.trim();
+    previewName.textContent = name;
+    previewBio.textContent = about;
+    previewBio.hidden = !about;
+    previewAvatar.textContent = name.split(/\s+/).slice(0, 2).map(word => [...word][0]).join('').toUpperCase();
+  }
   displayName.value = user.name ?? '';
   bio.value = user.bio ?? '';
+  if (previewName && previewBio && previewAvatar) {
+    profileForm.addEventListener('input', renderPreview);
+    renderPreview();
+  }
   toggle.hidden = false;
   passwordForm.hidden = !user.canChangePassword;
   element('google-password-settings').hidden = user.canChangePassword !== false;
@@ -484,6 +499,7 @@ function connectProfileSettings(user) {
       showProfile(updated);
       displayName.value = updated.name;
       bio.value = updated.bio;
+      if (previewName) renderPreview();
       profileStatus.textContent = 'Profile saved.';
     } catch (error) { profileStatus.textContent = error.message; }
     finally { event.submitter.disabled = false; }
