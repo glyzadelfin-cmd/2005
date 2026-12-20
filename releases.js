@@ -408,7 +408,7 @@ if (searchForm && typeBar) {
       };
       const cards = {
         songs: [
-          ...publishedSongs.map(song => [song.title, song.artist, null, () => showDetail(song.title, [publishedSearchRow(song)])]),
+          ...publishedSongs.map(song => [song.title, song.artist, null, () => showDetail(song.title, [publishedSearchRow(song)]), song.id]),
           ...catalogSongs.map(track => [track.title, track.release.artist, track.video,
             () => showDetail(track.title, officialRows([track.release], candidate => candidate.video === track.video))])
         ],
@@ -418,7 +418,7 @@ if (searchForm && typeBar) {
           () => showDetail(album.title, officialRows([album]))])
       };
       for (const [type, entries] of Object.entries(cards)) {
-        element('home-explore-' + type).replaceChildren(...entries.slice(0, 4).map(([name, credit, video, open]) => {
+        element('home-explore-' + type).replaceChildren(...entries.slice(0, 4).map(([name, credit, video, open, songId]) => {
           const row = document.createElement('li');
           const card = document.createElement('button');
           card.type = 'button';
@@ -447,6 +447,7 @@ if (searchForm && typeBar) {
           card.append(art, label);
           card.onclick = () => { opener = card; open(); };
           row.append(card);
+          if (songId) row.append(trackPlayButton(name, credit, '/api/songs/' + songId + '/audio'));
           return row;
         }));
       }
