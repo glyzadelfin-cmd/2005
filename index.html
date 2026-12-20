@@ -244,6 +244,7 @@
         <p><a id="open-spotify" target="_blank" rel="noopener">Open playlist in Spotify</a></p>
       </section>
   </section>
+  <div id="library-home" hidden></div>
   <section class="library" id="my-library" aria-label="Your playlist library" hidden>
       <section class="panel" aria-labelledby="playlist-title">
         <h2 id="playlist-title">My Library</h2>
@@ -342,10 +343,10 @@
       <p id="profile-message" role="status">Checking your account…</p>
       <div class="controls" id="profile-actions" hidden>
         <a class="library-link" href="#publish">Publish music</a>
-        <a class="library-link hero-secondary" href="#my-library">My Library</a>
       </div>
       <a class="library-link" id="profile-sign-in" href="#sign-in" hidden>Sign in</a>
     </div>
+    <div id="profile-library" style="margin-top: 1rem"></div>
   </section>
   </main>
   <footer class="site-footer">
@@ -530,7 +531,16 @@
       element('home').hidden = page !== 'home';
       element('featured').hidden = page !== 'home';
       element('search').hidden = page !== 'search';
-      element('my-library').hidden = page !== 'my-library';
+      const library = element('my-library');
+      if (page === 'profile') {
+        const profileLibrary = element('profile-library');
+        if (library.parentElement !== profileLibrary) profileLibrary.append(library);
+        library.style.padding = '0';
+      } else {
+        if (library.previousElementSibling !== element('library-home')) element('library-home').after(library);
+        library.style.removeProperty('padding');
+      }
+      library.hidden = page !== 'my-library' && page !== 'profile';
       element('publish').hidden = page !== 'publish';
       element('release').hidden = page !== 'release';
       const player = element('release-player');
