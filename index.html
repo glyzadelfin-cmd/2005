@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2005 Music</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #141118; color: #fff7ed; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .hero {
+      min-height: 100svh;
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      align-items: center;
+      gap: clamp(2rem, 7vw, 8rem);
+      padding: clamp(2rem, 8vw, 9rem);
+      background: radial-gradient(ellipse at 92% 42%, #43243c, transparent 64%), #141118;
+    }
+    .brand { color: #ffb27f; font-size: .85rem; font-weight: 750; letter-spacing: .2em; text-transform: uppercase; }
+    h1 { font-size: clamp(3.8rem, 8vw, 9rem); line-height: .88; letter-spacing: -.085em; margin: .3em 0; }
+    .intro { max-width: 34ch; color: #dfcdd9; font-size: clamp(1rem, 1.7vw, 1.3rem); line-height: 1.6; }
+    .record {
+      width: min(100%, 34rem);
+      aspect-ratio: 1;
+      justify-self: center;
+      display: grid;
+      place-items: center;
+      border: 1px solid #785467;
+      border-radius: 50%;
+      background: conic-gradient(from 40deg, transparent, #d296a13b, transparent 36%, #b773a839, transparent 78%),
+        repeating-radial-gradient(circle, #1b151e 0 3px, #312432 4px 5px);
+      box-shadow: 1.2rem 2rem 4rem #0008;
+    }
+    .label {
+      width: 36%; aspect-ratio: 1; display: grid; place-items: center;
+      border-radius: 50%; color: #271522; background: #ffb27f;
+      font-weight: 850; font-size: clamp(1.2rem, 3vw, 3rem); letter-spacing: -.08em;
+      transform: rotate(-14deg);
+    }
+    @media (max-width: 680px) {
+      .hero { grid-template-columns: 1fr; align-content: center; }
+      .record { width: min(78vw, 24rem); }
+    }
+  </style>
+</head>
+<body>
+  <main class="hero" aria-labelledby="hero-title">
+    <div>
+      <p class="brand">2005 Music</p>
+      <h1 id="hero-title">Find your<br>next favorite.</h1>
+      <p class="intro">Discover new sounds and keep the tracks you love in one place.</p>
+    </div>
+    <div class="record" aria-hidden="true"><div class="label">2005</div></div>
+  </main>
+</body>
+</html>
