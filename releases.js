@@ -28,7 +28,7 @@ function connectAccountForm(accountForm, feedback, pending, registering = false)
       location.hash = 'sign-in';
       return;
     }
-    history.replaceState(null, '', '/#publish');
+    history.replaceState(null, '', '/#profile');
     location.reload();
   } catch (error) {
     feedback.textContent = error.message;
@@ -139,6 +139,17 @@ form.onsubmit = async event => {
 
 try {
   const { enabled, user } = await request('/api/account');
+  element('profile-message').textContent = user ? 'This is your space to manage your music.' : 'Sign in to view your profile.';
+  element('profile-actions').hidden = !user;
+  element('profile-sign-in').hidden = Boolean(user);
+  if (user) {
+    element('profile-title').textContent = 'Welcome, ' + (user.name || 'music lover') + '!';
+    const profileLink = document.querySelector('.nav-links a[href="#publish"]');
+    profileLink.href = '#profile';
+    profileLink.textContent = 'Profile';
+    if (location.hash === '#profile') profileLink.setAttribute('aria-current', 'page');
+    else profileLink.removeAttribute('aria-current');
+  }
   status.textContent = enabled ? (user ? 'Signed in as ' + user.name : 'Sign in with Google to upload your music.') : 'Song uploads are awaiting account setup.';
   if (enabled && new URLSearchParams(location.search).has('signin')) accountStatus.textContent = 'Google sign-in did not complete. Please try again.';
   if (enabled) {
@@ -159,4 +170,10 @@ try {
     if (user) form.hidden = element('my-releases').hidden = false;
     await refresh(Boolean(user));
   }
-} catch { status.textContent = 'Account or release services are unavailable. Try refreshing.'; }
+} catch {
+  status.textContent = 'Account or release services are unavailable. Try refreshing.';
+  if (element('profile-message').textContent === 'Checking your account…') {
+    element('profile-message').textContent = 'Could not load your profile. Try refreshing.';
+    element('profile-sign-in').hidden = false;
+  }
+}
