@@ -369,43 +369,93 @@ if (searchForm && typeBar) {
 
   const homeExplore = element('home-explore');
   if (homeExplore) {
+    const detail = element('home-explore-detail');
+    const heading = element('home-explore-detail-title');
+    const list = element('home-explore-results');
+    let opener;
+    function showDetail(title, rows) {
+      heading.textContent = title;
+      list.replaceChildren(...rows);
+      detail.hidden = false;
+      heading.focus();
+    }
+    element('home-explore-close').onclick = () => {
+      detail.hidden = true;
+      opener?.focus();
+    };
+    function homeAlbumRow(album, back) {
+      return catalogRow(album.title, album.artist, 'View release', () =>
+        showDetail(album.title, [catalogRow(album.artist, 'Selected tracks', 'Back', back), ...officialRows([album])]));
+    }
     function renderHomeExplore() {
-      const songs = [...publishedSongs, ...officialReleases.flatMap(release =>
-        release.tracks.map(track => ({ title: track.title, artist: release.artist })))];
-      const artists = [...new Set(songs.map(song => song.artist))];
+      const catalogSongs = officialReleases.flatMap(release =>
+        release.tracks.map(track => ({ ...track, release })));
       const albums = officialReleases.filter(release => release.type);
-      const shelves = {
-        songs: songs.map(song => [song.title, song.artist]),
-        artists: artists.map(artist => [artist]),
-        albums: albums.map(album => [album.title, album.artist])
+      const artists = [...new Set([...publishedSongs.map(song => song.artist), ...officialReleases.map(release => release.artist)])];
+      function showArtistOnHome(artist, back) {
+        const releases = officialReleases.filter(release => release.artist === artist);
+        showDetail(artist, [
+          catalogRow(artist, '', 'Back', back),
+          ...publishedSongs.filter(song => song.artist === artist).map(publishedSearchRow),
+          ...releases.filter(release => release.type).map(album => homeAlbumRow(album, () => showArtistOnHome(artist, back))),
+          ...officialRows(releases)
+        ]);
+      }
+      const browse = {
+        songs: () => showDetail('Songs', [...publishedSongs.map(publishedSearchRow), ...officialRows(officialReleases)]),
+        artists: () => showDetail('Artists', artists.map(artist => catalogRow(artist, '', 'View artist', () => showArtistOnHome(artist, browse.artists)))),
+        albums: () => showDetail('Albums', albums.map(album => homeAlbumRow(album, browse.albums)))
       };
-      for (const [type, entries] of Object.entries(shelves)) {
-        element('home-explore-' + type).replaceChildren(...entries.slice(0, 4).map(([name, credit]) => {
+      const cards = {
+        songs: [
+          ...publishedSongs.map(song => [song.title, song.artist, null, () => showDetail(song.title, [publishedSearchRow(song)])]),
+          ...catalogSongs.map(track => [track.title, track.release.artist, track.video,
+            () => showDetail(track.title, officialRows([track.release], candidate => candidate.video === track.video))])
+        ],
+        artists: artists.map(artist => [artist, '', officialReleases.find(release => release.artist === artist)?.tracks[0]?.video,
+          () => showArtistOnHome(artist, browse.artists)]),
+        albums: albums.map(album => [album.title, album.artist, album.tracks[0]?.video,
+          () => showDetail(album.title, officialRows([album]))])
+      };
+      for (const [type, entries] of Object.entries(cards)) {
+        element('home-explore-' + type).replaceChildren(...entries.slice(0, 4).map(([name, credit, video, open]) => {
           const row = document.createElement('li');
-          const link = document.createElement('a');
-          link.href = '#search';
-          link.dataset.browse = type;
-          link.dataset.query = name;
-          link.textContent = name;
-          if (credit) {
-            const detail = document.createElement('small');
-            detail.textContent = credit;
-            link.append(detail);
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'explore-card';
+          const art = document.createElement('span');
+          art.className = 'explore-art';
+          art.setAttribute('aria-hidden', 'true');
+          const fallback = document.createElement('span');
+          fallback.textContent = '♪';
+          art.append(fallback);
+          if (video) {
+            const image = document.createElement('img');
+            image.src = 'https://i.ytimg.com/vi/' + video + '/mqdefault.jpg';
+            image.alt = '';
+            image.loading = 'lazy';
+            image.addEventListener('error', () => image.remove());
+            art.append(image);
           }
-          row.append(link);
+          const label = document.createElement('span');
+          label.textContent = name;
+          if (credit) {
+            const subtitle = document.createElement('small');
+            subtitle.textContent = credit;
+            label.append(subtitle);
+          }
+          card.append(art, label);
+          card.onclick = () => { opener = card; open(); };
+          row.append(card);
           return row;
         }));
+      }
+      for (const button of homeExplore.querySelectorAll('button[data-browse]')) {
+        button.onclick = () => { opener = button; browse[button.dataset.browse](); };
       }
     }
     renderHomeExplore();
     window.addEventListener('published-songs-updated', renderHomeExplore);
-    homeExplore.addEventListener('click', event => {
-      const link = event.target.closest('a[data-browse]');
-      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      resultType = link.dataset.browse;
-      queryField.value = link.dataset.query || '';
-      search(queryField.value);
-    });
     if ('IntersectionObserver' in window) {
       const observer = new IntersectionObserver(entries => {
         if (!entries.some(entry => entry.isIntersecting)) return;

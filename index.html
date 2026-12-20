@@ -142,8 +142,13 @@
     .explore-shelf { min-width: 0; padding: 1.1rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--background); }
     .explore-shelf h3 { margin: 0 0 .6rem; color: var(--gold); }
     .explore-shelf li { display: block; }
-    .explore-shelf li a { display: block; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
-    .explore-shelf li a:hover { color: var(--gold); }
+    .explore-shelf .explore-card { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); align-items: center; gap: .7rem; width: 100%; padding: .3rem; text-align: start; background: transparent; border-color: transparent; overflow-wrap: anywhere; }
+    .explore-card:hover { color: var(--gold); }
+    .explore-art { width: 3.25rem; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border-radius: .5rem; background: var(--control); color: var(--gold); }
+    .explore-art img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; }
+    .explore-art span { grid-area: 1 / 1; }
+    .explore-shelf [id$="-artists"] .explore-art { border-radius: 50%; }
+    .explore-detail { margin-top: 1rem; }
     .explore-shelf small { display: block; margin-top: .2rem; }
     .explore-more { display: inline-block; margin-top: .85rem; }
     @media (prefers-reduced-motion: no-preference) {
@@ -362,20 +367,27 @@
         <section class="explore-shelf" aria-labelledby="explore-songs-title">
           <h3 id="explore-songs-title">Songs</h3>
           <ul id="home-explore-songs"></ul>
-          <a class="explore-more" data-browse="songs" href="#search">Browse songs →</a>
+          <button type="button" class="explore-more" data-browse="songs">Browse songs →</button>
         </section>
         <section class="explore-shelf" aria-labelledby="explore-artists-title">
           <h3 id="explore-artists-title">Artists</h3>
           <ul id="home-explore-artists"></ul>
-          <a class="explore-more" data-browse="artists" href="#search">Browse artists →</a>
+          <button type="button" class="explore-more" data-browse="artists">Browse artists →</button>
         </section>
         <section class="explore-shelf" aria-labelledby="explore-albums-title">
           <h3 id="explore-albums-title">Albums</h3>
           <ul id="home-explore-albums"></ul>
-          <a class="explore-more" data-browse="albums" href="#search">Browse albums →</a>
+          <button type="button" class="explore-more" data-browse="albums">Browse albums →</button>
         </section>
       </div>
     </div>
+    <section class="panel explore-detail" id="home-explore-detail" aria-labelledby="home-explore-detail-title" hidden>
+      <div class="playlist-dialog-header">
+        <h2 id="home-explore-detail-title" tabindex="-1"></h2>
+        <button type="button" id="home-explore-close" aria-label="Close Explore Songs details">×</button>
+      </div>
+      <ul id="home-explore-results"></ul>
+    </section>
   </section>
   <section class="library" id="search" aria-labelledby="browse-title" hidden>
       <section class="panel" aria-labelledby="browse-title">
@@ -1001,7 +1013,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=home-explore"></script>
+  <script type="module" src="./releases.js?v=inline-explore"></script>
 </body>
 </html>
 
