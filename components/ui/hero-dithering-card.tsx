@@ -32,7 +32,7 @@ export function CTASection({
   description = "Playlists are saved in this browser today. Sign in to manage the music you publish on 2005 Music.",
   primaryLabel = "Sign in",
   primaryHref = "#sign-in",
-  accentColor = "#c09842",
+  accentColor = "#ad7947",
 }: CTASectionProps) {
   const [isHovered, setIsHovered] = useState(false)
   const [animate, setAnimate] = useState(false)
