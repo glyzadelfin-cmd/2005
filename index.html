@@ -26,10 +26,10 @@
     .site-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1.5rem; padding: .7rem clamp(1rem, 6vw, 5rem); background: var(--surface); border-bottom: 1px solid var(--border); }
     .site-nav a { display: inline-block; padding: .55rem .65rem; border-radius: .45rem; color: var(--text); text-decoration: none; }
     .site-nav a:hover, .site-nav a:focus-visible { background: var(--control); color: var(--orange); }
-    .site-nav .wordmark { display: inline-flex; align-items: center; gap: .65rem; color: var(--orange); }
-    .wordmark-text { display: inline-flex; flex-direction: column; gap: .13rem; font-family: Barlow, system-ui, sans-serif; line-height: .85; }
-    .wordmark-text strong { font-size: 1.4rem; font-weight: 800; letter-spacing: .035em; }
-    .wordmark-text small { font-size: .65rem; font-weight: 800; letter-spacing: .24em; color: var(--text); text-transform: uppercase; }
+    .site-nav .wordmark { display: inline-flex; align-items: center; gap: .65rem; padding: .28rem .45rem; color: var(--text); }
+    .wordmark-text { display: inline-flex; flex-direction: column; gap: .24rem; font-family: Barlow, system-ui, sans-serif; line-height: .78; }
+    .wordmark-text strong { font-size: 1.62rem; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: lining-nums tabular-nums; }
+    .wordmark-text small { font-size: .59rem; font-weight: 800; letter-spacing: .28em; color: var(--orange); text-transform: uppercase; }
     .nav-links { display: flex; flex-wrap: wrap; gap: .15rem; }
     .nav-links a { display: inline-flex; align-items: center; gap: .5rem; border: 1px solid transparent; }
     .nav-links a[aria-current="page"] { background: #382417; border-color: #754722; color: var(--orange); }
@@ -57,19 +57,23 @@
     h1 span { display: block; color: var(--orange); font-family: Barlow, system-ui, sans-serif; font-style: italic; font-weight: 700; letter-spacing: -.025em; }
     .intro { max-width: 36ch; margin: 0; color: var(--muted); font-size: clamp(1rem, 1.7vw, 1.2rem); line-height: 1.55; }
     .record {
-      width: 2rem;
+      width: 2.4rem;
       aspect-ratio: 1;
       display: grid;
       place-items: center;
-      border: 1px solid #4a4038;
+      flex: none;
+      border: 1px solid transparent;
       border-radius: 50%;
-      background: conic-gradient(from 40deg, transparent, #ff882e24, transparent 36%, #ff882e14, transparent 78%),
-        repeating-radial-gradient(circle, #151515 0 2px, #343434 2px 3px);
+      background: conic-gradient(from 30deg, transparent 8%, #ffffff24 21%, transparent 35%, transparent 62%, #ff882e26 74%, transparent 87%) padding-box,
+        repeating-radial-gradient(circle, #161616 0 2px, #3a3734 2px 3px) padding-box,
+        conic-gradient(from 45deg, #312a25, #9c6744, #382b23, #69584b, #312a25) border-box;
+      box-shadow: 0 2px 6px #0007;
     }
     .label {
-      width: 42%; aspect-ratio: 1; display: grid; place-items: center;
-      border-radius: 50%; color: var(--background); background: var(--orange);
-      font-weight: 850; font-size: .33rem; letter-spacing: -.045em;
+      width: 43%; aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle, #141414 0 12%, transparent 14%), linear-gradient(145deg, #ffb167, #ed6f1b 80%);
+      box-shadow: 0 0 0 1px #111, inset 0 0 0 1px #ffd3a066;
     }
     .library { max-width: 76rem; margin: auto; padding: 3rem clamp(1rem, 6vw, 5rem) 5rem; }
     .library h2 { font-size: 2rem; margin: 0 0 1rem; }
@@ -96,7 +100,7 @@
 </head>
 <body>
   <nav class="site-nav" aria-label="Main navigation">
-    <a class="wordmark" href="#home" aria-label="2005 Music home"><span class="record" aria-hidden="true"><span class="label">2005</span></span><span class="wordmark-text"><strong>2005</strong><small>Music</small></span></a>
+    <a class="wordmark" href="#home" aria-label="2005 Music home"><span class="record" aria-hidden="true"><span class="label"></span></span><span class="wordmark-text"><strong>2005</strong><small>Music</small></span></a>
     <div class="nav-links">
       <a href="#home" aria-current="page">Home</a>
       <a href="#search"><span class="search-icon" aria-hidden="true"></span>Search</a>
