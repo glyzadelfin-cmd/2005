@@ -237,6 +237,12 @@
     </div>
   </section>
 
+  <section class="library" id="community" aria-labelledby="community-title">
+    <div class="panel">
+      <h2 id="community-title">Community Releases</h2>
+      <ul id="home-songs" aria-live="polite"><li>Loading releases…</li></ul>
+    </div>
+  </section>
   <section class="library" id="featured" aria-labelledby="featured-title">
     <div class="panel">
       <h2 id="featured-title">Featured playlist</h2>
@@ -573,6 +579,7 @@
       element('create-account-page').hidden = page !== 'create-account-page';
       element('home').hidden = page !== 'home';
       element('featured').hidden = page !== 'home';
+      element('community').hidden = page !== 'home';
       element('search').hidden = page !== 'search';
       const library = element('my-library');
       if (page === 'profile') {
