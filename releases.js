@@ -769,20 +769,29 @@ try {
   if (enabled && new URLSearchParams(location.search).has('signin')) accountStatus.textContent = 'Google sign-in did not complete. Please try again.';
   if (enabled) {
     const header = document.querySelector('.site-nav .sign-in-placeholder');
-    const library = document.querySelector('.library-sign-in');
-    for (const button of [header, library.querySelector('button')]) {
-      button.disabled = false;
-      button.removeAttribute('title');
-      button.textContent = user ? 'Sign out' : 'Sign in';
-      button.onclick = async () => {
-        if (!user) { location.hash = 'sign-in'; return; }
-        try { await request('/api/sign-out', { method: 'POST' }); location.reload(); }
-        catch { button.textContent = 'Retry sign out'; }
-      };
+    header.disabled = false;
+    header.removeAttribute('title');
+    header.textContent = user ? 'Sign out' : 'Sign in';
+    header.onclick = async () => {
+      if (!user) { location.hash = 'sign-in'; return; }
+      try { await request('/api/sign-out', { method: 'POST' }); location.reload(); }
+      catch { header.textContent = 'Retry sign out'; }
+    };
+    const libraryCTA = element('library-cta');
+    if (libraryCTA && !user) {
+      libraryCTA.hidden = false;
+      const load = () => import('/library-ui/library-cta.js')
+        .then(({ mountLibraryCTA }) => mountLibraryCTA(libraryCTA))
+        .catch(() => {});
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(entries => {
+          if (!entries.some(entry => entry.isIntersecting)) return;
+          observer.disconnect();
+          load();
+        });
+        observer.observe(libraryCTA);
+      } else load();
     }
-    library.querySelector('h3').textContent = 'Artist account';
-    library.querySelector('p').textContent = 'Sign in to publish and manage your own songs.';
-    library.hidden = Boolean(user);
     if (user) form.hidden = element('my-releases').hidden = false;
     await refresh(Boolean(user));
   } else {
