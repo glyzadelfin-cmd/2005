@@ -62,7 +62,7 @@ async function request(path, options) {
   return response.status === 204 ? null : response.json();
 }
 
-function songRow(song, editable, feedback, audioSource = '/api/songs/' + song.id + '/audio') {
+function songRow(song, editable, feedback) {
   const row = document.createElement('li');
   row.className = 'song-row';
   const details = document.createElement('div');
@@ -79,7 +79,7 @@ function songRow(song, editable, feedback, audioSource = '/api/songs/' + song.id
   player.preload = 'none';
   player.setAttribute('aria-label', song.title);
   player.style.maxWidth = '100%';
-  player.src = audioSource;
+  player.src = '/api/songs/' + song.id + '/audio';
   row.append(details, player);
   if (editable) {
     const action = document.createElement('button');
@@ -105,208 +105,150 @@ function songRow(song, editable, feedback, audioSource = '/api/songs/' + song.id
   return row;
 }
 
-const audiusApi = 'https://api.audius.co/v1';
-const audiusId = /^[a-z0-9]+$/i;
+const officialReleases = [
+  {
+    artist: 'BINI', title: 'Talaarawan', type: 'EP',
+    tracks: [
+      { title: 'Pantropiko', video: 'L4KvD79RwbM' },
+      { title: 'Salamin, Salamin', video: 'rFRB5MT44RI' },
+      { title: 'Karera', video: 'QNV2DmBxChQ' },
+      { title: 'Diyan Ka Lang', video: 'hu8ZEimI6NY' },
+      { title: 'Na Na Nandito Lang', video: 'YSaNuFTlDok' },
+      { title: 'Ang Huling Cha Cha', video: 'jarkeMgFV5M' }
+    ]
+  },
+  {
+    artist: 'Cup of Joe', title: 'Silakbo', type: 'Album',
+    tracks: [
+      { title: 'Multo', video: '2cL2LkST4a4' },
+      { title: 'Pahina', video: 'o4CWUhaXR2k' }
+    ]
+  },
+  {
+    artist: 'Cup of Joe',
+    tracks: [{ title: 'Misteryoso', video: 'GpQ63UI7mQc' }]
+  }
+];
 
-function originalAudiusTracks(tracks) {
-  return tracks.filter(track => track.is_streamable && !track.is_stream_gated &&
-    track.user?.is_verified && !track.remix_of?.tracks?.length &&
-    !track.cover_original_song_title && !track.cover_original_artist &&
-    !/\([^)]*\b(?:remix|cover|stem drop)\b[^)]*\)$/i.test(track.title) &&
-    audiusId.test(track.id) && track.title && track.user.name &&
-    /^\/[a-z0-9_@.-]+\/[a-z0-9_.-]+$/i.test(track.permalink));
-}
-
-function audiusRow(track) {
-  const row = songRow({ title: track.title, artist: track.user.name }, false, null, audiusApi + '/tracks/' + track.id + '/stream');
-  const source = document.createElement('a');
-  source.href = 'https://audius.co' + track.permalink;
-  source.target = '_blank';
-  source.rel = 'noopener noreferrer';
-  source.textContent = 'On Audius';
-  source.setAttribute('aria-label', 'Open ' + track.title + ' on Audius');
-  row.append(source);
+function catalogRow(title, subtitle, action, select) {
+  const row = document.createElement('li');
+  row.className = 'song-row';
+  const details = document.createElement('div');
+  details.className = 'song-details';
+  const name = document.createElement('strong');
+  name.className = 'song-title';
+  name.textContent = title;
+  const description = document.createElement('span');
+  description.className = 'song-artist';
+  description.textContent = subtitle;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = action;
+  button.setAttribute('aria-label', action + ' · ' + title);
+  button.onclick = () => select(row);
+  details.append(name, description);
+  row.append(details, button);
   return row;
 }
 
-async function loadAudiusTracks() {
-  const list = element('audius-tracks');
-  if (!list) return;
-  try {
-    const { data } = await request(audiusApi + '/tracks/trending?limit=30', { signal: AbortSignal.timeout(10000) });
-    const tracks = originalAudiusTracks(data);
-    if (!tracks.length) {
-      list.firstElementChild.textContent = 'No free-to-stream Audius tracks are available right now.';
-      return;
-    }
-    list.replaceChildren(...tracks.slice(0, 6).map(audiusRow));
-  } catch {
-    list.firstElementChild.textContent = 'Audius tracks are unavailable right now. Try refreshing.';
-  }
+function officialRows(releases, matchesTrack = () => true) {
+  return releases.flatMap(release => release.tracks.filter(track => matchesTrack(track, release)).map(track => {
+    const title = release.artist + ' — ' + track.title;
+    const player = document.createElement('div');
+    player.className = 'official-player';
+    return catalogRow(track.title, [release.artist, release.title].filter(Boolean).join(' · '), 'Play', row => {
+      document.querySelector('.official-player')?.remove();
+      const frame = document.createElement('iframe');
+      frame.title = title;
+      frame.src = 'https://www.youtube-nocookie.com/embed/' + track.video + '?autoplay=1';
+      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      frame.allowFullscreen = true;
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      const source = document.createElement('a');
+      source.href = 'https://www.youtube.com/watch?v=' + track.video;
+      source.target = '_blank';
+      source.rel = 'noopener';
+      source.textContent = 'Official upload on YouTube';
+      player.replaceChildren(frame, source);
+      row.append(player);
+    });
+  }));
 }
 
-loadAudiusTracks();
+element('official-tracks')?.replaceChildren(...officialRows(officialReleases));
+window.addEventListener('hashchange', () => document.querySelector('.official-player')?.remove());
 
 const searchForm = element('music-search');
-if (searchForm && element('music-types')) {
-  const genres = {
-    Trending: '/trending?limit=30',
-    Pop: '/trending?limit=30&genre=Pop',
-    'Hip-Hop': '/trending?limit=30&genre=Hip-Hop%2FRap',
-    Rock: '/trending?limit=30&genre=Rock',
-    'R&B': '/trending?limit=30&genre=R%26B%2FSoul',
-    Electronic: '/trending?limit=30&genre=Electronic',
-    Jazz: '/trending?limit=30&genre=Jazz',
-    'New releases': '/latest?limit=30'
-  };
+const typeBar = element('music-types');
+if (searchForm && typeBar) {
   const queryField = element('music-query');
-  const genreBar = element('genres');
-  const typeBar = element('music-types');
   const feedback = element('music-status');
   const results = element('music-results');
-  let activeRequest;
+  let query = '';
   let resultType = 'songs';
-  let searchResults;
-  let searchNotice = '';
 
-  function startRequest() {
-    activeRequest?.abort();
-    const controller = new AbortController();
-    activeRequest = controller;
-    return { controller, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]) };
+  function normalize(text) {
+    return text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   }
 
-  function collectionRow(title, subtitle, action, open) {
-    const row = document.createElement('li');
-    row.className = 'song-row';
-    const details = document.createElement('div');
-    details.className = 'song-details';
-    const name = document.createElement('strong');
-    name.className = 'song-title';
-    name.textContent = title;
-    const description = document.createElement('span');
-    description.className = 'song-artist';
-    description.textContent = subtitle;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = action;
-    button.setAttribute('aria-label', action + ' · ' + title);
-    button.onclick = open;
-    details.append(name, description);
-    row.append(details, button);
-    return row;
+  function matches(...fields) {
+    const words = normalize(query).split(' ');
+    const text = normalize(fields.filter(Boolean).join(' '));
+    return words.every(word => text.includes(word));
   }
 
-  function albumRows(albums, goBack) {
-    return albums.filter(album => album.is_album && album.user?.is_verified && audiusId.test(album.id))
-      .map(album => collectionRow(album.playlist_name, album.user.name, 'View album', () =>
-        openCollection(album.playlist_name, '/playlists/' + album.id + '/tracks', '', goBack)));
+  function showRelease(release, goBack) {
+    results.replaceChildren(
+      catalogRow(release.title, release.artist + ' · Selected tracks', 'Back', goBack),
+      ...officialRows([release])
+    );
+    feedback.textContent = '';
   }
 
-  async function openCollection(title, trackPath, albumPath, goBack) {
-    const { controller, signal } = startRequest();
-    const header = collectionRow(title, '', 'Back to results', () => {
-      activeRequest.abort();
-      goBack();
-    });
-    results.replaceChildren(header);
-    feedback.textContent = 'Loading ' + title + '…';
-    const [tracks, albums] = await Promise.allSettled([
-      request(audiusApi + trackPath, { signal }),
-      albumPath ? request(audiusApi + albumPath, { signal }) : { data: [] }
-    ]);
-    if (controller.signal.aborted) return;
-    const songs = originalAudiusTracks(tracks.value?.data ?? []).map(audiusRow);
-    const collections = albumRows(albums.value?.data ?? [], () => openCollection(title, trackPath, albumPath, goBack));
-    results.append(...songs, ...collections);
-    feedback.textContent = tracks.status === 'rejected' || albums.status === 'rejected'
-      ? 'Some releases could not load. Try again.'
-      : songs.length || collections.length ? '' : 'No eligible releases found.';
+  function albumRows(releases, goBack) {
+    return releases.filter(release => release.type).map(release =>
+      catalogRow(release.title, release.artist + ' · ' + release.type, 'View release', () => showRelease(release, goBack)));
+  }
+
+  function showArtist(artist) {
+    const releases = officialReleases.filter(release => release.artist === artist);
+    results.replaceChildren(
+      catalogRow(artist, 'Official releases', 'Back', renderSearch),
+      ...albumRows(releases, () => showArtist(artist)),
+      ...officialRows(releases)
+    );
+    feedback.textContent = '';
   }
 
   function renderSearch() {
-    if (!searchResults) return;
     for (const button of typeBar.children) {
       button.setAttribute('aria-pressed', String(button.dataset.type === resultType));
     }
-    const rows = searchResults[resultType];
+    let rows;
+    if (resultType === 'artists') {
+      const artists = [...new Set(officialReleases.filter(release => matches(release.artist)).map(release => release.artist))];
+      rows = artists.map(artist => catalogRow(artist, 'Official releases', 'View artist', () => showArtist(artist)));
+    } else if (resultType === 'albums') {
+      rows = albumRows(officialReleases.filter(release => matches(release.title, release.artist)), renderSearch);
+    } else {
+      rows = officialRows(officialReleases, (track, release) => matches(track.title, release.artist, release.title));
+    }
     results.replaceChildren(...rows);
-    const noun = resultType === 'songs' ? 'song' : resultType === 'artists' ? 'artist' : 'album';
-    feedback.textContent = (rows.length ? rows.length + ' ' + noun + (rows.length === 1 ? '.' : 's.')
-      : 'No ' + noun + 's found.') + searchNotice;
+    feedback.textContent = rows.length ? '' : 'No official ' + resultType + ' found in the catalog.';
   }
 
-  async function browse(query, genre = 'Trending') {
-    const { controller, signal } = startRequest();
-    searchResults = null;
-    typeBar.hidden = !query;
-    for (const button of genreBar.children) {
-      button.setAttribute('aria-pressed', String(!query && button.textContent === genre));
-    }
-    results.replaceChildren();
-    feedback.textContent = 'Loading music…';
-    const path = query ? '/search/full?' + new URLSearchParams({ query, limit: '30' }) : '/tracks' + genres[genre];
-    const [audius, community] = await Promise.allSettled([
-      request(audiusApi + path, { signal }),
-      query ? request('/api/songs', { signal }) : []
-    ]);
-    if (controller.signal.aborted) return;
-    const needle = query.toLowerCase();
-    const local = (community.value ?? []).filter(song =>
-      song.title.toLowerCase().includes(needle) || song.artist.toLowerCase().includes(needle));
-    const data = audius.value?.data;
-    const rows = [...local.map(song => songRow(song)), ...originalAudiusTracks((query ? data?.tracks : data) ?? []).map(audiusRow)];
-    const unavailable = [audius.status === 'rejected' && 'Audius', community.status === 'rejected' && '2005 Music'].filter(Boolean);
-    searchNotice = unavailable.length ? ' ' + unavailable.join(' and ') + ' could not load. Try again.' : '';
-    if (!query) {
-      results.replaceChildren(...rows);
-      feedback.textContent = (rows.length ? '' : 'No eligible tracks found.') + searchNotice;
-      return;
-    }
-    searchResults = {
-      songs: rows,
-      artists: (data?.users ?? []).filter(artist => artist.is_verified && audiusId.test(artist.id)).map(artist =>
-        collectionRow(artist.name, 'Verified on Audius', 'View artist', () =>
-          openCollection(artist.name, '/users/' + artist.id + '/tracks?limit=50',
-            '/users/' + artist.id + '/albums?limit=50', renderSearch))),
-      albums: albumRows(data?.albums ?? [], renderSearch)
-    };
-    renderSearch();
-  }
-
-  function selectGenre(genre) {
-    queryField.value = '';
-    browse('', genre);
-  }
-
-  for (const genre of Object.keys(genres)) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = genre;
-    button.setAttribute('aria-pressed', 'false');
-    button.onclick = () => selectGenre(genre);
-    genreBar.append(button);
-  }
-  for (const card of document.querySelectorAll('.genre-card')) {
-    card.addEventListener('click', () => selectGenre(card.dataset.genre));
-  }
   for (const button of typeBar.children) {
     button.onclick = () => {
       resultType = button.dataset.type;
-      activeRequest?.abort();
-      if (searchResults) renderSearch();
-      else browse(queryField.value.trim());
+      renderSearch();
     };
   }
   searchForm.onsubmit = event => {
     event.preventDefault();
-    browse(queryField.value.trim());
+    query = queryField.value.trim();
+    renderSearch();
   };
-  function startMusicSearch() {
-    if (location.hash === '#search' && !activeRequest) selectGenre('Trending');
-  }
-  window.addEventListener('hashchange', startMusicSearch);
-  startMusicSearch();
+  renderSearch();
 }
 
 async function refresh(signedIn) {
