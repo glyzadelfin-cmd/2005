@@ -1,24 +1,27 @@
 const element = id => document.getElementById(id);
 const form = element('upload-song');
 const status = element('upload-status');
-const accountForm = element('local-account');
 const accountStatus = element('sign-in-status');
-accountForm.onsubmit = async event => {
+function connectAccountForm(accountForm, feedback, pending) {
+  accountForm.onsubmit = async event => {
   event.preventDefault();
   const fields = new FormData(accountForm);
-  const action = event.submitter?.value === 'register' ? 'register' : 'login';
   const buttons = [...accountForm.querySelectorAll('button')];
   buttons.forEach(button => { button.disabled = true; });
+  feedback.textContent = pending;
   try {
-    await request('/api/local-account/' + action, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+    await request(accountForm.action, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(Object.fromEntries(fields))
     });
-    location.replace('/#publish');
+    history.replaceState(null, '', '/#publish');
     location.reload();
-  } catch (error) { accountStatus.textContent = error.message; }
+  } catch (error) { feedback.textContent = error.message; }
   finally { buttons.forEach(button => { button.disabled = false; }); }
-};
+  };
+}
+connectAccountForm(element('local-account'), accountStatus, 'Signing in…');
+connectAccountForm(element('create-account'), element('create-account-status'), 'Creating your account…');
 
 async function request(path, options) {
   const response = await fetch(path, options);
