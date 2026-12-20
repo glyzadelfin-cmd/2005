@@ -128,6 +128,7 @@ if (ready) {
     owner_id text PRIMARY KEY, display_name text NOT NULL CHECK (char_length(display_name) BETWEEN 1 AND 80),
     bio text NOT NULL DEFAULT '' CHECK (char_length(bio) <= 240)
   )`);
+  await pool.query('ALTER TABLE music_profiles ADD COLUMN IF NOT EXISTS photo bytea');
   const derivePassword = promisify(scrypt);
   const attempts = new Map();
   setInterval(() => {
@@ -182,24 +183,38 @@ if (ready) {
   const validId = (req, res, next) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(req.params.id) ? next() : res.sendStatus(404);
   function profileUser(user, profile) {
     const canChangePassword = user.id.startsWith('local:');
-    return { name: profile?.display_name ?? user.name, bio: profile?.bio ?? '', canChangePassword };
+    const photo = profile?.photo ? 'data:image/jpeg;base64,' + profile.photo.toString('base64') : null;
+    return { name: profile?.display_name ?? user.name, bio: profile?.bio ?? '', photo, canChangePassword };
   }
 
   app.get('/api/account', async (req, res) => {
     if (!req.user) return res.json({ enabled: true, user: null });
-    const { rows: [profile] } = await pool.query('SELECT display_name,bio FROM music_profiles WHERE owner_id=$1', [req.user.id]);
+    const { rows: [profile] } = await pool.query('SELECT display_name,bio,photo FROM music_profiles WHERE owner_id=$1', [req.user.id]);
     res.json({ enabled: true, user: profileUser(req.user, profile) });
   });
 
-  app.patch('/api/account/profile', sameOrigin, account, express.json({ limit: '4kb' }), async (req, res) => {
+  app.patch('/api/account/profile', sameOrigin, account, express.json({ limit: '256kb' }), async (req, res) => {
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const bio = typeof req.body?.bio === 'string' ? req.body.bio.trim() : '';
     if (!name || name.length > 80 || bio.length > 240 || /[\x00-\x1f\x7f]/.test(name) || bio.includes('\0')) {
       return res.status(400).json({ error: 'Enter a display name of up to 80 characters and a bio of up to 240 characters.' });
     }
-    const { rows: [profile] } = await pool.query(`INSERT INTO music_profiles(owner_id,display_name,bio) VALUES ($1,$2,$3)
-      ON CONFLICT (owner_id) DO UPDATE SET display_name=EXCLUDED.display_name,bio=EXCLUDED.bio
-      RETURNING display_name,bio`, [req.user.id, name, bio]);
+    const encoding = req.body?.photo;
+    let photo = null;
+    if (encoding !== undefined) {
+      if (typeof encoding !== 'string' || encoding.length > 240000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoding)) {
+        return res.status(400).json({ error: 'Choose a valid profile photo.' });
+      }
+      photo = Buffer.from(encoding, 'base64');
+      if (photo.length < 4 || photo[0] !== 255 || photo[1] !== 216 || photo[2] !== 255 ||
+        photo.at(-2) !== 255 || photo.at(-1) !== 217) {
+        return res.status(400).json({ error: 'Choose a valid profile photo.' });
+      }
+    }
+    const { rows: [profile] } = await pool.query(`INSERT INTO music_profiles(owner_id,display_name,bio,photo) VALUES ($1,$2,$3,$4)
+      ON CONFLICT (owner_id) DO UPDATE SET display_name=EXCLUDED.display_name,bio=EXCLUDED.bio,
+      photo=COALESCE(EXCLUDED.photo,music_profiles.photo)
+      RETURNING display_name,bio,photo`, [req.user.id, name, bio, photo]);
     res.json({ user: profileUser(req.user, profile) });
   });
 
