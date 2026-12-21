@@ -70,6 +70,7 @@ let playbackTrigger;
 function clearPlayingMedia() {
   playingMedia.querySelector('audio')?.pause();
   playingMedia.replaceChildren();
+  miniPlayer.classList.remove('has-video');
 }
 
 element('close-player')?.addEventListener('click', () => {
@@ -79,7 +80,9 @@ element('close-player')?.addEventListener('click', () => {
   playbackTrigger = null;
 });
 
-function trackPlayButton(title, artist, source) {
+function trackPlayButton(title, artist, source, videoId) {
+  const embed = /^[\w-]{11}$/.test(videoId ?? '') && !source;
+  const mediaUrl = embed ? 'https://www.youtube.com/embed/' + videoId + '?autoplay=1&playsinline=1' : source;
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'track-play';
@@ -88,25 +91,38 @@ function trackPlayButton(title, artist, source) {
   button.onclick = event => {
     playbackTrigger = event?.currentTarget ?? button;
     const current = playingMedia.firstElementChild;
-    if (current?.getAttribute('src') === source) {
-      current.play().catch(() => {});
+    if (current?.getAttribute('src') === mediaUrl) {
+      if (embed) miniPlayer.scrollIntoView({ block: 'nearest' });
+      else current.play().catch(() => {});
       return;
     }
     clearPlayingMedia();
     element('playing-title').textContent = title;
     element('playing-artist').textContent = artist;
-    const player = document.createElement('audio');
-    player.src = source;
-    player.controls = true;
-    player.setAttribute('aria-label', title);
+    const player = document.createElement(embed ? 'iframe' : 'audio');
+    if (embed) {
+      miniPlayer.classList.add('has-video');
+      player.title = title + ' by ' + artist + ' on YouTube';
+      player.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+      player.referrerPolicy = 'strict-origin-when-cross-origin';
+    } else {
+      player.controls = true;
+      player.setAttribute('aria-label', title);
+    }
+    player.src = mediaUrl;
     playingMedia.append(player);
     miniPlayer.hidden = false;
-    player.play().catch(() => {});
+    if (embed) miniPlayer.scrollIntoView({ block: 'nearest' });
+    else player.play().catch(() => {});
   };
   return button;
 }
 
 window.addEventListener('play-library-track', ({ detail: { track, trigger } }) => {
+  if (track.kind === 'catalog' && /^[\w-]{11}$/.test(track.id)) {
+    trackPlayButton(track.title, track.artist, null, track.id).onclick({ currentTarget: trigger });
+    return;
+  }
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(track.id)) return;
   trackPlayButton(track.title, track.artist, '/api/songs/' + track.id + '/audio').onclick({ currentTarget: trigger });
 });
@@ -374,19 +390,7 @@ function catalogRow(title, subtitle, action, select) {
 function officialRows(releases, matchesTrack = () => true) {
   return releases.flatMap(release => release.tracks.filter(track => matchesTrack(track, release)).map(track => {
     const row = catalogRow(track.title, [release.artist, release.title].filter(Boolean).join(' · '));
-    const play = document.createElement('button');
-    play.type = 'button';
-    play.className = 'track-play';
-    play.textContent = '▶';
-    play.setAttribute('aria-label', 'Play ' + track.title + ' by ' + release.artist);
-    const message = document.createElement('span');
-    message.className = 'song-artist';
-    message.setAttribute('role', 'status');
-    row.querySelector('.song-details').append(message);
-    play.onclick = () => {
-      message.textContent = 'Audio isn’t available for this track on 2005 Music.';
-    };
-    row.append(track.audioSrc ? trackPlayButton(track.title, release.artist, track.audioSrc) : play);
+    if (track.audioSrc || track.video) row.append(trackPlayButton(track.title, release.artist, track.audioSrc, track.video));
     if (track.license) {
       const credit = row.querySelector('.song-details');
       const source = document.createElement('a');
@@ -524,7 +528,7 @@ if (searchForm && typeBar) {
           card.append(art, label);
           card.onclick = () => { opener = card; open(); };
           row.append(card);
-          if (audioSrc) row.append(trackPlayButton(name, credit, audioSrc));
+          if (type === 'songs' && (audioSrc || video)) row.append(trackPlayButton(name, credit, audioSrc, video));
           return row;
         }));
       }
