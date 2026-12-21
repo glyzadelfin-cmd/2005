@@ -432,7 +432,12 @@
       </section>
   </section>
   <section class="library" id="my-library" aria-label="Your playlist library" hidden>
-        <div class="playlist-layout">
+        <p id="library-access" role="status">Loading your library…</p>
+        <div class="library-sign-in" id="library-sign-in" hidden>
+          <h3>Sign in to access My Library</h3>
+          <a href="#sign-in">Sign in</a>
+        </div>
+        <div class="playlist-layout" id="account-library" hidden>
           <section class="playlist-card playlist-side" aria-labelledby="saved-playlists-title">
             <div class="playlist-sidebar-title">
               <h3 id="saved-playlists-title">My Playlist</h3>
@@ -451,13 +456,13 @@
             <ul id="playlist-tracks" aria-label="Playlist tracks"></ul>
           </section>
         </div>
-        <div id="library-cta" hidden>
-          <div class="library-sign-in">
-            <h3>Artist account</h3>
-            <p>Sign in to publish and manage your own songs. Playlists are saved in this browser.</p>
-            <a href="#sign-in">Sign in</a>
-          </div>
-        </div>
+  </section>
+  <section class="library" id="shared-playlist" aria-labelledby="shared-playlist-title" hidden>
+    <div class="playlist-card">
+      <h2 id="shared-playlist-title">Shared playlist</h2>
+      <p id="shared-playlist-status" role="status"></p>
+      <ul id="shared-playlist-tracks" aria-label="Shared playlist tracks"></ul>
+    </div>
   </section>
   <section class="library" id="publish" aria-labelledby="publish-title" hidden>
     <div class="panel">
@@ -674,22 +679,29 @@
     ];
     const spotify = 'https://open.spotify.com';
     const element = id => document.getElementById(id);
-    const storageKey = '2005-spotify-playlists-v1';
     const spotifyId = /^[A-Za-z0-9]{22}$/;
     let playlists = [];
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        playlists = JSON.parse(saved);
-      } else {
-        const previous = JSON.parse(localStorage.getItem('2005-music-playlists-v1') ?? '[]');
-        playlists = previous.map(list => ({
-          name: list.name,
-          tracks: list.tracks.filter(id => Number.isInteger(id) && legacyTitles[id])
-        }));
-      }
-    } catch {}
-    let active = playlists.length ? 0 : -1;
+    let active = -1;
+    let libraryReady = false;
+    let savingPlaylist = false;
+    async function loadLibrary() {
+      const status = element('library-access');
+      try {
+        const response = await fetch('/api/playlists', { cache: 'no-store' });
+        if (response.status === 401) {
+          element('library-sign-in').hidden = false;
+          status.textContent = '';
+          return;
+        }
+        if (!response.ok) throw new Error();
+        playlists = await response.json();
+        active = playlists.length ? 0 : -1;
+        libraryReady = true;
+        element('account-library').hidden = false;
+        status.textContent = '';
+        render();
+      } catch { status.textContent = 'Your library could not load. Refresh to try again.'; }
+    }
 
     function getTrackId(value) {
       if (value.startsWith('spotify:track:')) {
@@ -703,16 +715,34 @@
       } catch { return null; }
     }
 
-    function save(message) {
-      let persisted = true;
-      try { localStorage.setItem(storageKey, JSON.stringify(playlists)); }
-      catch { persisted = false; message += ' Changes could not be saved in this browser.'; }
-      render();
-      element('playlist-status').textContent = message;
-      return persisted;
+    async function save(playlist, message, method = 'PUT') {
+      if (!libraryReady || savingPlaylist) return false;
+      savingPlaylist = true;
+      try {
+        const response = await fetch('/api/playlists/' + playlist.id, {
+          method, headers: { 'Content-Type': 'application/json' },
+          body: method === 'PUT' ? JSON.stringify(playlist) : undefined
+        });
+        if (!response.ok) throw new Error(response.status === 409 ? 'This playlist changed on another device. Refresh and try again.' : 'Could not save your playlist.');
+        const index = playlists.findIndex(item => item.id === playlist.id);
+        if (method === 'DELETE') {
+          playlists.splice(index, 1);
+          active = active > index ? active - 1 : Math.min(active, playlists.length - 1);
+        } else {
+          const updated = await response.json();
+          if (index < 0) active = playlists.push(updated) - 1;
+          else playlists[index] = updated;
+        }
+        render();
+        element('playlist-status').textContent = message;
+        return true;
+      } catch (error) {
+        element(playlistDialog.open ? 'playlist-dialog-status' : 'playlist-status').textContent = error.message;
+        return false;
+      } finally { savingPlaylist = false; }
     }
 
-    function trackRow(track, playlist, index) {
+    function trackRow(track, playlist, index, readOnly = false) {
       const row = document.createElement('li');
       row.className = 'playlist-track';
       const legacy = typeof track === 'number';
@@ -766,10 +796,9 @@
       remove.textContent = 'Remove';
       remove.setAttribute('aria-label', 'Remove track ' + (index + 1));
       remove.onclick = () => {
-        playlist.tracks.splice(index, 1);
-        save('Track removed.');
+        save({ ...playlist, tracks: playlist.tracks.filter((_, position) => position !== index) }, 'Track removed.');
       };
-      tools.append(remove);
+      if (!readOnly) tools.append(remove);
       details.append(tools);
       row.append(details);
       return row;
@@ -831,16 +860,33 @@
       remove.type = 'button';
       remove.className = 'delete-song';
       remove.textContent = 'Delete';
-      remove.onclick = () => {
+      remove.onclick = async () => {
         menu.open = false;
         if (!window.confirm('Delete the playlist “' + playlist.name + '”?')) return;
-        playlists.splice(index, 1);
-        active = active > index ? active - 1 : Math.min(active, playlists.length - 1);
-        save('Deleted ' + playlist.name + '.');
+        if (!await save(playlist, 'Deleted ' + playlist.name + '.', 'DELETE')) return;
         const next = element('playlists').children[active]?.firstElementChild ?? element('new-playlist');
         next.focus();
       };
-      actions.append(rename, remove);
+      const share = document.createElement('button');
+      share.type = 'button';
+      share.textContent = 'Copy share link';
+      share.onclick = async () => {
+        menu.open = false;
+        if (!playlist.shared && !await save({ ...playlist, shared: true }, 'Anyone with the link can open this playlist.')) return;
+        const url = new URL('/#playlist/' + playlist.id, location.origin).href;
+        try {
+          await navigator.clipboard.writeText(url);
+          element('playlist-status').textContent = 'Link copied. Anyone with it can open this playlist.';
+        } catch { window.prompt('Copy this playlist link', url); }
+      };
+      actions.append(rename, share, remove);
+      if (playlist.shared) {
+        const revoke = document.createElement('button');
+        revoke.type = 'button';
+        revoke.textContent = 'Turn off sharing';
+        revoke.onclick = () => save({ ...playlist, shared: false }, 'Sharing turned off.');
+        actions.append(revoke);
+      }
       menu.append(summary, actions);
       return menu;
     }
@@ -857,6 +903,7 @@
     }
 
     function openPlaylistDialog(track, index = -1) {
+      if (!libraryReady) { location.hash = '#my-library'; return; }
       pendingTrack = track;
       renameIndex = index;
       createPlaylistForm.reset();
@@ -872,7 +919,7 @@
       if (!track || !playlists.length) showPlaylistCreation();
     }
 
-    function addToPlaylist(index) {
+    async function addToPlaylist(index) {
       const playlist = playlists[index];
       const message = element('playlist-dialog-status');
       if (playlist.tracks.some(track => track?.kind === pendingTrack.kind && track.id === pendingTrack.id)) {
@@ -880,34 +927,34 @@
         return;
       }
       active = index;
-      playlist.tracks.push(pendingTrack);
-      const saved = save('Song added to ' + playlist.name + '.');
-      message.textContent = saved ? 'Added to ' + playlist.name + '.' : 'The song could not be saved in this browser.';
+      const saved = await save({ ...playlist, tracks: [...playlist.tracks, pendingTrack] }, 'Song added to ' + playlist.name + '.');
+      if (!saved) return;
+      message.textContent = 'Added to ' + playlist.name + '.';
       element('playlist-dialog-library').hidden = false;
     }
 
-    element('create-playlist').onsubmit = event => {
+    element('create-playlist').onsubmit = async event => {
       event.preventDefault();
       const input = element('playlist-name');
       const name = input.value.trim();
       if (!name) { element('playlist-dialog-status').textContent = 'Enter a playlist name.'; return; }
       if (renameIndex >= 0) {
-        playlists[renameIndex].name = name;
-        save('Playlist renamed to ' + name + '.');
+        if (!await save({ ...playlists[renameIndex], name }, 'Playlist renamed to ' + name + '.')) return;
         playlistDialog.close();
         element('playlists').children[renameIndex]?.firstElementChild?.focus();
         return;
       }
-      active = playlists.push({ name, tracks: [] }) - 1;
+      const playlist = { id: crypto.randomUUID(), name, tracks: pendingTrack ? [pendingTrack] : [], shared: false, revision: null };
+      if (!await save(playlist, 'Created ' + name + '.')) return;
       if (pendingTrack) {
-        addToPlaylist(active);
+        element('playlist-dialog-status').textContent = 'Added to ' + name + '.';
+        element('playlist-dialog-library').hidden = false;
         createPlaylistForm.hidden = true;
         element('playlist-dialog-title').textContent = 'Add to playlist';
         element('playlist-choices').replaceChildren(...playlistButtons(addToPlaylist));
         element('playlist-dialog-new').hidden = false;
         element('playlist-dialog-library').focus();
       } else {
-        save('Created ' + name + '.');
         playlistDialog.close();
       }
     };
@@ -953,7 +1000,10 @@
     function showPage() {
       const hash = window.location.hash.slice(1);
       const releaseId = hash.match(/^release\/([A-Za-z0-9]{22})$/)?.[1];
-      const page = releaseId ? 'release' : ['search', 'my-library', 'publish', 'profile', 'settings', 'sign-in', 'create-account-page'].includes(hash) ? hash : 'home';
+      const sharedId = hash.match(/^playlist\/([a-f0-9-]{36})$/i)?.[1];
+      const page = sharedId ? 'shared-playlist' : releaseId ? 'release' : ['search', 'my-library', 'publish', 'profile', 'settings', 'sign-in', 'create-account-page'].includes(hash) ? hash : 'home';
+      element('shared-playlist').hidden = !sharedId;
+      if (sharedId) showSharedPlaylist(sharedId);
       setMenu(false);
       document.body.classList.toggle('is-home', page === 'home');
       element('sign-in').hidden = page !== 'sign-in';
@@ -985,6 +1035,24 @@
         else link.removeAttribute('aria-current');
       }
       window.scrollTo(0, 0);
+    }
+    async function showSharedPlaylist(id) {
+      const title = element('shared-playlist-title');
+      const list = element('shared-playlist-tracks');
+      const status = element('shared-playlist-status');
+      title.textContent = 'Shared playlist';
+      list.replaceChildren();
+      status.textContent = 'Loading playlist…';
+      const current = () => location.hash === '#playlist/' + id;
+      try {
+        const response = await fetch('/api/shared-playlists/' + id, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        const playlist = await response.json();
+        if (!current()) return;
+        title.textContent = playlist.name;
+        list.replaceChildren(...playlist.tracks.map((track, index) => trackRow(track, playlist, index, true)));
+        status.textContent = playlist.tracks.length ? '' : 'This playlist is empty.';
+      } catch { if (current()) status.textContent = 'This shared playlist is unavailable.'; }
     }
     element('publish-track').onsubmit = event => {
       event.preventDefault();
@@ -1023,6 +1091,7 @@
     window.addEventListener('hashchange', showPage);
     showPage();
     render();
+    loadLibrary();
   </script>
   <script>
     for (const toggle of document.querySelectorAll('.password-visibility input')) {

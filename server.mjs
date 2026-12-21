@@ -121,6 +121,52 @@ if (ready) {
 
   const account = (req, res, next) => req.user ? next() : res.sendStatus(401);
   const sameOrigin = (req, res, next) => req.get('origin') === origin ? next() : res.sendStatus(403);
+  await pool.query(`CREATE TABLE IF NOT EXISTS music_playlists (
+    id uuid PRIMARY KEY, owner_id text NOT NULL, name text NOT NULL,
+    tracks jsonb NOT NULL DEFAULT '[]', shared boolean NOT NULL DEFAULT false,
+    revision integer NOT NULL DEFAULT 0
+  )`);
+  await pool.query('CREATE INDEX IF NOT EXISTS music_playlists_owner_idx ON music_playlists(owner_id)');
+  const playlistId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  app.get('/api/playlists', account, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const { rows } = await pool.query('SELECT id,name,tracks,shared,revision FROM music_playlists WHERE owner_id=$1 ORDER BY name,id', [req.user.id]);
+    res.json(rows);
+  });
+  app.get('/api/shared-playlists/:id', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!playlistId.test(req.params.id)) return res.sendStatus(404);
+    const { rows: [playlist] } = await pool.query(`SELECT name, COALESCE((SELECT jsonb_agg(track ORDER BY position)
+      FROM jsonb_array_elements(tracks) WITH ORDINALITY AS items(track, position)
+      WHERE track->>'kind' IS DISTINCT FROM 'published' OR EXISTS (
+        SELECT 1 FROM original_songs WHERE published AND id::text=track->>'id')), '[]'::jsonb) AS tracks
+      FROM music_playlists WHERE id=$1 AND shared`, [req.params.id]);
+    if (!playlist) return res.sendStatus(404);
+    res.json(playlist);
+  });
+  app.put('/api/playlists/:id', sameOrigin, account, express.json({ limit: '128kb' }), async (req, res) => {
+    const { id } = req.params;
+    const { name, tracks, shared, revision } = req.body ?? {};
+    const validTrack = track => track && typeof track === 'object' &&
+      ['published', 'catalog', 'licensed'].includes(track.kind) && typeof track.id === 'string' && track.id.length <= 500 &&
+      typeof track.title === 'string' && track.title.length <= 240 && typeof track.artist === 'string' && track.artist.length <= 200;
+    if (!playlistId.test(id) || typeof name !== 'string' || !name.trim() || name.length > 60 ||
+      !Array.isArray(tracks) || tracks.length > 200 || !tracks.every(validTrack) || typeof shared !== 'boolean' ||
+      (revision !== null && (!Number.isInteger(revision) || revision < 0 || revision > 2147483646))) return res.sendStatus(400);
+    const args = [id, req.user.id, name.trim(), JSON.stringify(tracks), shared];
+    const { rows: [playlist] } = revision === null
+      ? await pool.query(`INSERT INTO music_playlists (id,owner_id,name,tracks,shared) VALUES ($1,$2,$3,$4,$5)
+          ON CONFLICT DO NOTHING RETURNING id,name,tracks,shared,revision`, args)
+      : await pool.query(`UPDATE music_playlists SET name=$3,tracks=$4,shared=$5,revision=revision+1
+          WHERE id=$1 AND owner_id=$2 AND revision=$6 RETURNING id,name,tracks,shared,revision`, [...args, revision]);
+    if (!playlist) return res.sendStatus(409);
+    res.json(playlist);
+  });
+  app.delete('/api/playlists/:id', sameOrigin, account, async (req, res) => {
+    if (!playlistId.test(req.params.id)) return res.sendStatus(404);
+    const result = await pool.query('DELETE FROM music_playlists WHERE id=$1 AND owner_id=$2', [req.params.id, req.user.id]);
+    res.sendStatus(result.rowCount ? 204 : 404);
+  });
   await pool.query(`CREATE TABLE IF NOT EXISTS music_accounts (
     username text PRIMARY KEY, id uuid UNIQUE NOT NULL DEFAULT gen_random_uuid(),
     salt text NOT NULL, password_hash text NOT NULL
