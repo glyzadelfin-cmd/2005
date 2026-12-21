@@ -119,6 +119,12 @@ function trackPlayButton(title, artist, source, videoId) {
 }
 
 window.addEventListener('play-library-track', ({ detail: { track, trigger } }) => {
+  if (track.kind === 'licensed') {
+    const release = officialReleases.find(entry => entry.tracks.some(song => song.audioSrc === track.id));
+    const song = release?.tracks.find(song => song.audioSrc === track.id);
+    if (song) trackPlayButton(song.title, release.artist, song.audioSrc).onclick({ currentTarget: trigger });
+    return;
+  }
   if (track.kind === 'catalog' && /^[\w-]{11}$/.test(track.id)) {
     trackPlayButton(track.title, track.artist, null, track.id).onclick({ currentTarget: trigger });
     return;
@@ -401,7 +407,10 @@ function officialRows(releases, matchesTrack = () => true) {
       license.textContent = track.licenseLabel ?? 'CC BY 3.0';
       credit.append(source, ' · ', license, ' · Audio unchanged');
     }
-    if (!track.video) return row;
+    if (!track.video) {
+      if (track.audioSrc) row.append(addToPlaylistButton({ kind: 'licensed', id: track.audioSrc, title: track.title, artist: release.artist }));
+      return row;
+    }
     row.append(addToPlaylistButton({ kind: 'catalog', id: track.video, title: track.title, artist: release.artist }));
     const artwork = document.createElement('img');
     artwork.className = 'track-artwork';

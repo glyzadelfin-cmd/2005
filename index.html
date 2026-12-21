@@ -717,7 +717,7 @@
       row.className = 'playlist-track';
       const legacy = typeof track === 'number';
       const id = track?.id;
-      const fromSearch = track?.kind === 'published' || track?.kind === 'catalog';
+      const fromSearch = ['published', 'catalog', 'licensed'].includes(track?.kind);
       const details = document.createElement('div');
       const tools = document.createElement('div');
       tools.className = 'playlist-track-links';
@@ -729,7 +729,7 @@
         artist.className = 'song-artist';
         artist.textContent = track.artist;
         details.append(title, artist);
-        if (track.kind === 'published' || /^[\w-]{11}$/.test(id ?? '')) {
+        if (track.kind !== 'catalog' || /^[\w-]{11}$/.test(id ?? '')) {
           const play = document.createElement('button');
           play.type = 'button';
           play.className = 'track-play';
@@ -1035,7 +1035,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=embedded-youtube"></script>
+  <script type="module" src="./releases.js?v=licensed-playlists"></script>
 </body>
 </html>
 
