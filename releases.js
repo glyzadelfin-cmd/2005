@@ -372,6 +372,9 @@ if (searchForm && typeBar) {
     const detail = element('home-explore-detail');
     const heading = element('home-explore-detail-title');
     const list = element('home-explore-results');
+    const filterInput = element('home-explore-query');
+    const filters = homeExplore.querySelectorAll('[data-explore-filter]');
+    let category = 'all';
     let opener;
     function showDetail(title, rows) {
       heading.textContent = title;
@@ -417,8 +420,16 @@ if (searchForm && typeBar) {
         albums: albums.map(album => [album.title, album.artist, album.tracks[0]?.video,
           () => showDetail(album.title, officialRows([album]))])
       };
+      const words = normalize(filterInput.value).split(' ').filter(Boolean);
+      let hasResults = false;
       for (const [type, entries] of Object.entries(cards)) {
-        element('home-explore-' + type).replaceChildren(...entries.slice(0, 4).map(([name, credit, video, open, songId]) => {
+        const shelf = element('home-explore-' + type);
+        const matches = entries.filter(([name, credit]) => words.every(word => normalize([name, credit].join(' ')).includes(word)));
+        const visible = (category === 'all' || category === type) && matches.length > 0;
+        shelf.parentElement.hidden = !visible;
+        hasResults ||= visible;
+        const shown = words.length || category !== 'all' ? matches : matches.slice(0, 4);
+        shelf.replaceChildren(...shown.map(([name, credit, video, open, songId]) => {
           const row = document.createElement('li');
           const card = document.createElement('button');
           card.type = 'button';
@@ -451,11 +462,22 @@ if (searchForm && typeBar) {
           return row;
         }));
       }
+      element('home-explore-empty').hidden = hasResults;
       for (const button of homeExplore.querySelectorAll('button[data-browse]')) {
+        button.hidden = Boolean(words.length || category !== 'all');
         button.onclick = () => { opener = button; browse[button.dataset.browse](); };
       }
     }
     renderHomeExplore();
+    filterInput.addEventListener('input', () => { detail.hidden = true; renderHomeExplore(); });
+    for (const button of filters) {
+      button.onclick = () => {
+        category = button.dataset.exploreFilter;
+        for (const item of filters) item.setAttribute('aria-pressed', String(item === button));
+        detail.hidden = true;
+        renderHomeExplore();
+      };
+    }
     window.addEventListener('published-songs-updated', renderHomeExplore);
     if ('IntersectionObserver' in window) {
       const observer = new IntersectionObserver(entries => {

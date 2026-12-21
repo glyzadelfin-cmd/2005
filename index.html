@@ -139,6 +139,10 @@
     #music-search input, #publish-track input, #release-link { flex: 1 1 18rem; }
     #music-types { margin: 1.2rem 0; }
     .explore-shelves { display: grid; gap: 1rem; }
+    .explore-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 0 0 1rem; }
+    .explore-filters input { flex: 1 1 12rem; min-width: 0; }
+    .explore-filters button[aria-pressed="true"] { color: var(--background); background: var(--gold); }
+    #home-explore-empty { color: var(--muted); }
     .explore-shelf { min-width: 0; padding: 1.1rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--background); }
     .explore-shelf h3 { margin: 0 0 .6rem; color: var(--gold); }
     .explore-shelf ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: .8rem; }
@@ -368,6 +372,14 @@
   <section class="library" id="home-explore" aria-labelledby="home-explore-title">
     <div class="panel">
       <h2 id="home-explore-title">Explore Songs</h2>
+      <div class="explore-filters" role="group" aria-label="Filter the Home catalog">
+        <input id="home-explore-query" type="search" aria-label="Filter songs, artists, and albums" placeholder="Filter by title or artist" maxlength="120">
+        <button type="button" data-explore-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-explore-filter="songs" aria-pressed="false">Songs</button>
+        <button type="button" data-explore-filter="artists" aria-pressed="false">Artists</button>
+        <button type="button" data-explore-filter="albums" aria-pressed="false">Albums</button>
+      </div>
+      <p id="home-explore-empty" role="status" hidden>No matching songs, artists, or albums.</p>
       <div class="explore-shelves">
         <section class="explore-shelf" aria-labelledby="explore-songs-title">
           <h3 id="explore-songs-title">Songs</h3>
@@ -1018,7 +1030,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=cover-grid"></script>
+  <script type="module" src="./releases.js?v=explore-filters"></script>
 </body>
 </html>
 
