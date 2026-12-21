@@ -255,6 +255,29 @@ function editSongField(form, text, value, maxLength) {
 // A track's audioSrc must point to an authorized direct audio stream.
 const officialReleases = [
   {
+    artist: 'David Löhstana', title: 'Le Moins Pire (avant la suite)', type: 'Album',
+    tracks: [
+      {
+        title: 'Les heures', audioSrc: 'https://upload.wikimedia.org/wikipedia/commons/d/dd/01_-_Les_heures.ogg',
+        source: 'https://commons.wikimedia.org/wiki/File:01_-_Les_heures.ogg',
+        license: 'https://creativecommons.org/licenses/by/3.0/'
+      },
+      {
+        title: 'Planète bleue', audioSrc: 'https://upload.wikimedia.org/wikipedia/commons/4/4c/08_-_Planete_bleue.ogg',
+        source: 'https://commons.wikimedia.org/wiki/File:08_-_Planete_bleue.ogg',
+        license: 'https://creativecommons.org/licenses/by/3.0/'
+      }
+    ]
+  },
+  {
+    artist: 'Mitchie M feat. Hatsune Miku',
+    tracks: [{
+      title: 'FREELY TOMORROW', audioSrc: 'https://upload.wikimedia.org/wikipedia/commons/2/24/Freely_Tomorrow.ogg',
+      source: 'https://commons.wikimedia.org/wiki/File:Freely_Tomorrow.ogg',
+      license: 'https://creativecommons.org/licenses/by/3.0/'
+    }]
+  },
+  {
     artist: 'Broke For Free',
     tracks: [{
       title: 'Night Owl', audioSrc: 'https://upload.wikimedia.org/wikipedia/commons/6/68/Broke_For_Free_-_01_-_Night_Owl.ogg',
@@ -457,7 +480,7 @@ if (searchForm && typeBar) {
         const visible = (category === 'all' || category === type) && matches.length > 0;
         shelf.parentElement.hidden = !visible;
         hasResults ||= visible;
-        const shown = words.length || category !== 'all' ? matches : matches.slice(0, 4);
+        const shown = words.length || category !== 'all' ? matches : matches.slice(0, type === 'songs' ? 7 : 4);
         shelf.replaceChildren(...shown.map(([name, credit, video, open, audioSrc]) => {
           const row = document.createElement('li');
           const card = document.createElement('button');
