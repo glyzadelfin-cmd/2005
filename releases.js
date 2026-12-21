@@ -255,6 +255,20 @@ function editSongField(form, text, value, maxLength) {
 // A track's audioSrc must point to an authorized direct audio stream.
 const officialReleases = [
   {
+    artist: 'Demolee', title: 'Stars Falling', type: 'Album',
+    tracks: [
+      ['Never Ending', '01_-_Never_Ending'],
+      ['Breeze Chances', '02_-_Breeze_Chances'],
+      ['Corona Borealis', '03_-_Corona_Borealis']
+    ].map(([title, file]) => ({
+      title,
+      audioSrc: `https://dn601305.us.archive.org/0/items/qd-4264_demolee/qd-4264_Demolee_${file}.mp3`,
+      source: 'https://qedrecords.wordpress.com/2010/09/13/qd-4264-demolee-stars-falling/',
+      license: 'https://creativecommons.org/licenses/by-nc-nd/3.0/',
+      licenseLabel: 'CC BY-NC-ND 3.0'
+    }))
+  },
+  {
     artist: 'David Löhstana', title: 'Le Moins Pire (avant la suite)', type: 'Album',
     tracks: [
       {
@@ -380,7 +394,7 @@ function officialRows(releases, matchesTrack = () => true) {
       source.textContent = 'Recording source';
       const license = document.createElement('a');
       license.href = track.license;
-      license.textContent = 'CC BY 3.0';
+      license.textContent = track.licenseLabel ?? 'CC BY 3.0';
       credit.append(source, ' · ', license, ' · Audio unchanged');
     }
     if (!track.video) return row;
@@ -480,7 +494,7 @@ if (searchForm && typeBar) {
         const visible = (category === 'all' || category === type) && matches.length > 0;
         shelf.parentElement.hidden = !visible;
         hasResults ||= visible;
-        const shown = words.length || category !== 'all' ? matches : matches.slice(0, type === 'songs' ? 7 : 4);
+        const shown = words.length || category !== 'all' ? matches : matches.slice(0, type === 'songs' ? 10 : 4);
         shelf.replaceChildren(...shown.map(([name, credit, video, open, audioSrc]) => {
           const row = document.createElement('li');
           const card = document.createElement('button');
