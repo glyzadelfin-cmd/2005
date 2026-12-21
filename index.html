@@ -152,7 +152,10 @@
     .explore-art { width: 100%; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border-radius: .45rem; background: var(--control); color: var(--gold); font-size: 2rem; }
     .explore-art img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; }
     .explore-art span { grid-area: 1 / 1; }
-    .explore-shelf [id$="-artists"] .explore-art { border-radius: 50%; }
+    #home-explore-artists .explore-card { justify-items: center; padding: .65rem .35rem; text-align: center; background: transparent; border-color: transparent; }
+    #home-explore-artists .explore-art { width: min(100%, 8.5rem); aspect-ratio: 1; border: 1px solid var(--border); border-radius: 50%; }
+    #home-explore-artists .explore-card:hover .explore-art,
+    #home-explore-artists .explore-card:focus-visible .explore-art { border-color: var(--gold); }
     .explore-shelf .track-play { position: absolute; top: .9rem; right: .9rem; background: var(--background); border-color: var(--gold); }
     @media (max-width: 480px) {
       .explore-shelf ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
@@ -319,6 +322,10 @@
     .song-details { display: grid; gap: .23rem; min-width: 0; flex: 1 1 11rem; overflow-wrap: anywhere; }
     .song-title { color: var(--text); font: 800 1.15rem/1.15 Barlow, system-ui, sans-serif; }
     .song-artist { color: var(--muted); font-size: .86rem; line-height: 1.4; }
+    .recording-credit { display: block; color: var(--muted); font-size: .75rem; line-height: 1.5; }
+    .recording-credit a { display: inline; text-underline-offset: .15em; }
+    #music-results .song-row { flex-wrap: nowrap; gap: clamp(.35rem, 2vw, 1rem); }
+    #music-results .song-row > button { flex-shrink: 0; }
     @media (max-width: 480px) { .song-row audio { width: 100%; } }
   </style>
   <link rel="stylesheet" href="/assets/studio-theme.css?v=hero-fit">
@@ -475,6 +482,7 @@
         <label>Song title <input name="title" placeholder="Enter a title" maxlength="120" required></label>
         <label>Artist name <input name="artist" placeholder="Enter an artist name" maxlength="100" required></label>
         <label class="publish-file">Audio file <small>MP3, up to 10 MB</small><input name="audio" type="file" accept=".mp3,audio/mpeg" required></label>
+        <label class="publish-file">Cover art (optional) <small>JPG, PNG or WebP, up to 1 MB</small><input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
         <label class="publish-rights"><input type="checkbox" required> I own or have permission to publish this recording.</label>
         <button class="publish-submit" type="submit">Save private draft</button>
       </form>
@@ -1104,7 +1112,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=licensed-playlists"></script>
+  <script type="module" src="./releases.js?v=international-and-cover-edit"></script>
 </body>
 </html>
 

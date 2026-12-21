@@ -298,33 +298,49 @@ if (ready) {
     if (error) return next(error);
     req.session.destroy(error => error ? next(error) : res.clearCookie('music_session').sendStatus(204));
   }));
+  await pool.query('ALTER TABLE original_songs ADD COLUMN IF NOT EXISTS cover bytea, ADD COLUMN IF NOT EXISTS cover_type text');
+  const coverLimit = 1024 * 1024;
+  function coverType(bytes) {
+    if (bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])) && bytes.subarray(-2).equals(Buffer.from([255, 217]))) return 'image/jpeg';
+    if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
+    if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+    return null;
+  }
   app.get('/api/songs', async (_req, res) => {
-    const result = await pool.query('SELECT id,title,artist FROM original_songs WHERE published ORDER BY created_at DESC LIMIT 100');
+    const result = await pool.query('SELECT id,title,artist,cover IS NOT NULL AS has_cover FROM original_songs WHERE published ORDER BY created_at DESC LIMIT 100');
     res.json(result.rows);
   });
   app.get('/api/my-songs', account, async (req, res) => {
-    const result = await pool.query('SELECT id,title,artist,published FROM original_songs WHERE owner_id=$1 ORDER BY created_at DESC', [req.user.id]);
+    const result = await pool.query('SELECT id,title,artist,published,cover IS NOT NULL AS has_cover FROM original_songs WHERE owner_id=$1 ORDER BY created_at DESC', [req.user.id]);
     res.json(result.rows);
   });
-  app.post('/api/songs', sameOrigin, account, express.raw({ type: 'audio/mpeg', limit }), async (req, res) => {
+  app.post('/api/songs', sameOrigin, account, express.raw({ type: ['audio/mpeg', 'application/octet-stream'], limit: limit + coverLimit }), async (req, res) => {
     const title = typeof req.query.title === 'string' ? req.query.title.trim() : '';
     const artist = typeof req.query.artist === 'string' ? req.query.artist.trim() : '';
-    const audio = req.body;
+    const combined = req.is('application/octet-stream');
+    const coverSize = combined ? Number(req.query.coverBytes) : 0;
+    if (!Buffer.isBuffer(req.body) || !Number.isInteger(coverSize) || coverSize < 0 || coverSize > coverLimit || coverSize > req.body.length || (combined && !coverSize)) {
+      return res.status(400).json({ error: 'Choose an MP3 and optional cover art up to 1 MB.' });
+    }
+    const cover = coverSize ? req.body.subarray(0, coverSize) : null;
+    const mime = cover && coverType(cover);
+    if (cover && !mime) return res.status(400).json({ error: 'Choose a JPG, PNG or WebP cover image.' });
+    const audio = req.body.subarray(coverSize);
     if (!title || title.length > 120 || !artist || artist.length > 100 || !Buffer.isBuffer(audio)
-      || audio.length < 4 || !(audio.subarray(0, 3).toString() === 'ID3' || (audio[0] === 255 && (audio[1] & 224) === 224))) {
+      || audio.length < 4 || audio.length > limit || !(audio.subarray(0, 3).toString() === 'ID3' || (audio[0] === 255 && (audio[1] & 224) === 224))) {
       return res.status(400).json({ error: 'Enter a title and artist and choose an MP3 file.' });
     }
     const db = await pool.connect();
     try {
       await db.query('BEGIN');
       await db.query('SELECT pg_advisory_xact_lock(2005001)');
-      const { rows: [usage] } = await db.query(`SELECT coalesce(sum(octet_length(audio)),0) AS bytes,
+      const { rows: [usage] } = await db.query(`SELECT coalesce(sum(octet_length(audio) + coalesce(octet_length(cover),0)),0) AS bytes,
         count(*) FILTER (WHERE owner_id=$1) AS songs FROM original_songs`, [req.user.id]);
-      if (Number(usage.songs) >= 10 || Number(usage.bytes) + audio.length > 200 * 1024 * 1024) {
+      if (Number(usage.songs) >= 10 || Number(usage.bytes) + audio.length + coverSize > 200 * 1024 * 1024) {
         await db.query('ROLLBACK');
         return res.status(409).json({ error: 'The free storage limit has been reached.' });
       }
-      const { rows: [song] } = await db.query('INSERT INTO original_songs(owner_id,title,artist,audio) VALUES ($1,$2,$3,$4) RETURNING id', [req.user.id,title,artist,audio]);
+      const { rows: [song] } = await db.query('INSERT INTO original_songs(owner_id,title,artist,audio,cover,cover_type) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [req.user.id,title,artist,audio,cover,mime]);
       await db.query('COMMIT');
       res.status(201).json(song);
     } catch (error) {
@@ -332,8 +348,8 @@ if (ready) {
       throw error;
     } finally { db.release(); }
   });
-  app.patch('/api/songs/:id', sameOrigin, account, validId, express.json({ limit: '4kb' }), async (req, res) => {
-    const { published, title, artist } = req.body ?? {};
+  app.patch('/api/songs/:id', sameOrigin, account, validId, express.json({ limit: '1400kb' }), async (req, res) => {
+    const { published, title, artist, cover } = req.body ?? {};
     let result;
     if (typeof published === 'boolean') {
       result = await pool.query('UPDATE original_songs SET published=$1 WHERE id=$2 AND owner_id=$3',
@@ -344,8 +360,31 @@ if (ready) {
       if (!name || name.length > 120 || !credit || credit.length > 100 || /[\x00-\x1f\x7f]/.test(name + credit)) {
         return res.status(400).json({ error: 'Enter a song title up to 120 characters and an artist name up to 100 characters.' });
       }
-      result = await pool.query('UPDATE original_songs SET title=$1,artist=$2 WHERE id=$3 AND owner_id=$4',
-        [name, credit, req.params.id, req.user.id]);
+      const args = [name, credit, req.params.id, req.user.id];
+      if (cover === undefined) {
+        result = await pool.query('UPDATE original_songs SET title=$1,artist=$2 WHERE id=$3 AND owner_id=$4', args);
+      } else {
+        const bytes = typeof cover === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(cover) ? Buffer.from(cover, 'base64') : null;
+        const mime = bytes && bytes.length <= coverLimit && coverType(bytes);
+        if (!mime) return res.status(400).json({ error: 'Choose a valid JPG, PNG or WebP image up to 1 MB.' });
+        const db = await pool.connect();
+        try {
+          await db.query('BEGIN');
+          await db.query('SELECT pg_advisory_xact_lock(2005001)');
+          const { rows: [usage] } = await db.query(`SELECT coalesce(sum(octet_length(audio) + coalesce(octet_length(cover),0)),0) AS bytes
+            FROM original_songs WHERE id <> $1`, [req.params.id]);
+          result = await db.query(`UPDATE original_songs SET title=$1,artist=$2,cover=$5,cover_type=$6
+            WHERE id=$3 AND owner_id=$4 RETURNING octet_length(audio) AS bytes`, [...args, bytes, mime]);
+          if (result.rowCount && Number(usage.bytes) + result.rows[0].bytes + bytes.length > 200 * 1024 * 1024) {
+            await db.query('ROLLBACK');
+            return res.status(409).json({ error: 'The free storage limit has been reached.' });
+          }
+          await db.query('COMMIT');
+        } catch (error) {
+          await db.query('ROLLBACK');
+          throw error;
+        } finally { db.release(); }
+      }
     }
     res.sendStatus(result.rowCount ? 204 : 404);
   });
@@ -358,6 +397,13 @@ if (ready) {
       [req.params.id,req.user?.id ?? null]);
     if (!song) return res.sendStatus(404);
     res.set('X-Content-Type-Options','nosniff').type('audio/mpeg').send(song.audio);
+  });
+  app.get('/api/songs/:id/cover', validId, async (req, res) => {
+    res.set('Cache-Control','private, no-store');
+    const { rows: [song] } = await pool.query('SELECT cover,cover_type FROM original_songs WHERE id=$1 AND cover IS NOT NULL AND (published OR owner_id=$2)',
+      [req.params.id,req.user?.id ?? null]);
+    if (!song) return res.sendStatus(404);
+    res.set('X-Content-Type-Options','nosniff').type(song.cover_type).send(song.cover);
   });
 } else {
   app.get('/api/account', (_req, res) => res.json({ enabled: false, user: null }));

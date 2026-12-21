@@ -163,6 +163,14 @@ function songRow(song, editable, feedback, manage = false) {
   artist.textContent = song.artist;
   details.append(title, artist);
   const source = '/api/songs/' + song.id + '/audio';
+  if (song.has_cover) {
+    const image = document.createElement('img');
+    image.className = 'track-artwork';
+    image.src = '/api/songs/' + song.id + '/cover';
+    image.alt = '';
+    image.loading = 'lazy';
+    row.append(image);
+  }
   row.append(details, trackPlayButton(song.title, song.artist, source));
   if (editable) {
     const action = document.createElement('button');
@@ -211,6 +219,15 @@ function songRow(song, editable, feedback, manage = false) {
         editor.className = 'song-edit auth-form';
         const titleInput = editSongField(editor, 'Song title', song.title, 120);
         const artistInput = editSongField(editor, 'Artist name', song.artist, 100);
+        const coverLabel = document.createElement('label');
+        coverLabel.textContent = song.has_cover ? 'Replace cover artwork (optional)' : 'Cover artwork (optional)';
+        const coverInput = document.createElement('input');
+        coverInput.type = 'file';
+        coverInput.accept = 'image/jpeg,image/png,image/webp';
+        const coverHint = document.createElement('small');
+        coverHint.textContent = 'JPG, PNG or WebP, up to 1 MB';
+        coverLabel.append(coverInput, coverHint);
+        editor.append(coverLabel);
         const controls = document.createElement('div');
         controls.className = 'controls';
         const save = document.createElement('button');
@@ -230,6 +247,18 @@ function songRow(song, editable, feedback, manage = false) {
           save.disabled = cancel.disabled = true;
           try {
             const updated = { title: titleInput.value.trim(), artist: artistInput.value.trim() };
+            const cover = coverInput.files[0];
+            if (cover) {
+              if (!cover.size || cover.size > 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(cover.type)) {
+                throw new Error('Choose a JPG, PNG or WebP cover image of 1 MB or less.');
+              }
+              updated.cover = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result.split(',')[1]);
+                reader.onerror = () => reject(new Error('Could not read the cover image.'));
+                reader.readAsDataURL(cover);
+              });
+            }
             await request(endpoint, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(updated) });
             if (playingMedia.firstElementChild?.getAttribute('src') === source) {
               element('playing-title').textContent = updated.title;
@@ -289,6 +318,30 @@ const officialReleases = [
       license: 'https://creativecommons.org/licenses/by-nc-nd/3.0/',
       licenseLabel: 'CC BY-NC-ND 3.0'
     }))
+  },
+  {
+    artist: 'BTS', title: 'BE', type: 'Album',
+    tracks: [{ title: 'Dynamite', video: 'gdZLi9oWNZg' }]
+  },
+  {
+    artist: 'Billie Eilish', title: 'HIT ME HARD AND SOFT', type: 'Album',
+    tracks: [{ title: 'BIRDS OF A FEATHER', video: 'V9PVRfjEBTI' }]
+  },
+  {
+    artist: 'The Weeknd', title: 'After Hours', type: 'Album',
+    tracks: [{ title: 'Blinding Lights', video: '4NRXx6U8ABQ' }]
+  },
+  {
+    artist: 'ROSÉ & Bruno Mars',
+    tracks: [{ title: 'APT.', video: 'ekr2nIex040' }]
+  },
+  {
+    artist: 'Dua Lipa', title: 'Future Nostalgia', type: 'Album',
+    tracks: [{ title: 'Levitating', video: 'N000qglmmY0' }]
+  },
+  {
+    artist: 'Coldplay', title: 'A Head Full of Dreams', type: 'Album',
+    tracks: [{ title: 'Adventure of a Lifetime', video: 'QtXby3twMmI' }]
   },
   {
     artist: 'David Löhstana', title: 'Le Moins Pire (avant la suite)', type: 'Album',
@@ -398,7 +451,8 @@ function officialRows(releases, matchesTrack = () => true) {
     const row = catalogRow(track.title, [release.artist, release.title].filter(Boolean).join(' · '));
     if (track.audioSrc || track.video) row.append(trackPlayButton(track.title, release.artist, track.audioSrc, track.video));
     if (track.license) {
-      const credit = row.querySelector('.song-details');
+      const credit = document.createElement('small');
+      credit.className = 'recording-credit';
       const source = document.createElement('a');
       source.href = track.source;
       source.textContent = 'Recording source';
@@ -406,6 +460,7 @@ function officialRows(releases, matchesTrack = () => true) {
       license.href = track.license;
       license.textContent = track.licenseLabel ?? 'CC BY 3.0';
       credit.append(source, ' · ', license, ' · Audio unchanged');
+      row.querySelector('.song-details').append(credit);
     }
     if (!track.video) {
       if (track.audioSrc) row.append(addToPlaylistButton({ kind: 'licensed', id: track.audioSrc, title: track.title, artist: release.artist }));
@@ -490,7 +545,8 @@ if (searchForm && typeBar) {
       const cards = {
         songs: [
           ...publishedSongs.map(song => [song.title, song.artist, null,
-            () => showDetail(song.title, [publishedSearchRow(song)]), '/api/songs/' + song.id + '/audio']),
+            () => showDetail(song.title, [publishedSearchRow(song)]), '/api/songs/' + song.id + '/audio',
+            song.has_cover ? '/api/songs/' + song.id + '/cover' : null]),
           ...catalogSongs.map(track => [track.title, track.release.artist, track.video,
             () => showDetail(track.title, officialRows([track.release], candidate => candidate.title === track.title)), track.audioSrc])
         ],
@@ -507,8 +563,8 @@ if (searchForm && typeBar) {
         const visible = (category === 'all' || category === type) && matches.length > 0;
         shelf.parentElement.hidden = !visible;
         hasResults ||= visible;
-        const shown = words.length || category !== 'all' ? matches : matches.slice(0, type === 'songs' ? 10 : 4);
-        shelf.replaceChildren(...shown.map(([name, credit, video, open, audioSrc]) => {
+        const shown = words.length || category !== 'all' ? matches : matches.slice(0, type === 'songs' ? 16 : 4);
+        shelf.replaceChildren(...shown.map(([name, credit, video, open, audioSrc, coverSrc]) => {
           const row = document.createElement('li');
           const card = document.createElement('button');
           card.type = 'button';
@@ -517,11 +573,13 @@ if (searchForm && typeBar) {
           art.className = 'explore-art';
           art.setAttribute('aria-hidden', 'true');
           const fallback = document.createElement('span');
-          fallback.textContent = '♪';
+          fallback.textContent = type === 'artists'
+            ? name.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase()
+            : '♪';
           art.append(fallback);
-          if (video) {
+          if (coverSrc || video) {
             const image = document.createElement('img');
-            image.src = 'https://i.ytimg.com/vi/' + video + '/mqdefault.jpg';
+            image.src = coverSrc || 'https://i.ytimg.com/vi/' + video + '/mqdefault.jpg';
             image.alt = '';
             image.loading = 'lazy';
             image.addEventListener('error', () => image.remove());
@@ -732,8 +790,13 @@ form.onsubmit = async event => {
   event.preventDefault();
   const fields = new FormData(form);
   const audio = fields.get('audio');
+  const cover = fields.get('cover');
   if (!audio.name.toLowerCase().endsWith('.mp3') || !audio.size || audio.size > 10 * 1024 * 1024) {
     status.textContent = 'Choose an MP3 of 10 MB or less.';
+    return;
+  }
+  if (cover.size && (cover.size > 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(cover.type))) {
+    status.textContent = 'Choose a JPG, PNG or WebP cover image of 1 MB or less.';
     return;
   }
   const button = event.submitter;
@@ -741,7 +804,11 @@ form.onsubmit = async event => {
   status.textContent = 'Uploading private draft…';
   const query = new URLSearchParams({ title: fields.get('title'), artist: fields.get('artist') });
   try {
-    await request('/api/songs?' + query, { method: 'POST', headers: { 'Content-Type': 'audio/mpeg' }, body: audio });
+    if (cover.size) query.set('coverBytes', cover.size);
+    await request('/api/songs?' + query, {
+      method: 'POST', headers: { 'Content-Type': cover.size ? 'application/octet-stream' : 'audio/mpeg' },
+      body: cover.size ? new Blob([cover, audio]) : audio
+    });
     form.reset();
     status.textContent = 'Private draft saved.';
     await refresh(true);
