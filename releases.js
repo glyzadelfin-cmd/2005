@@ -252,7 +252,24 @@ function editSongField(form, text, value, maxLength) {
   return input;
 }
 
+// A track's audioSrc must point to an authorized direct audio stream.
 const officialReleases = [
+  {
+    artist: 'Broke For Free',
+    tracks: [{
+      title: 'Night Owl', audioSrc: 'https://upload.wikimedia.org/wikipedia/commons/6/68/Broke_For_Free_-_01_-_Night_Owl.ogg',
+      source: 'https://commons.wikimedia.org/wiki/File:Broke_For_Free_-_01_-_Night_Owl.ogg',
+      license: 'https://creativecommons.org/licenses/by/3.0/'
+    }]
+  },
+  {
+    artist: 'Josh Woodward', title: 'The Simple Life, Part 1', type: 'Album',
+    tracks: [{
+      title: 'The Bottom', audioSrc: 'https://upload.wikimedia.org/wikipedia/commons/9/92/Josh_Woodward_-_The_Simple_Life%2C_Part_1_-_09_-_The_Bottom.ogg',
+      source: 'https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_The_Simple_Life,_Part_1_-_09_-_The_Bottom.ogg',
+      license: 'https://creativecommons.org/licenses/by/3.0/us/'
+    }]
+  },
   {
     artist: 'Gloc-9', title: 'Matrikula', type: 'Album',
     tracks: [{ title: 'Upuan (feat. Jeazell Grutas)', video: 'yvWVfYwpMD0' }]
@@ -332,7 +349,18 @@ function officialRows(releases, matchesTrack = () => true) {
     play.onclick = () => {
       message.textContent = 'Audio isn’t available for this track on 2005 Music.';
     };
-    row.append(play);
+    row.append(track.audioSrc ? trackPlayButton(track.title, release.artist, track.audioSrc) : play);
+    if (track.license) {
+      const credit = row.querySelector('.song-details');
+      const source = document.createElement('a');
+      source.href = track.source;
+      source.textContent = 'Recording source';
+      const license = document.createElement('a');
+      license.href = track.license;
+      license.textContent = 'CC BY 3.0';
+      credit.append(source, ' · ', license, ' · Audio unchanged');
+    }
+    if (!track.video) return row;
     row.append(addToPlaylistButton({ kind: 'catalog', id: track.video, title: track.title, artist: release.artist }));
     const artwork = document.createElement('img');
     artwork.className = 'track-artwork';
@@ -411,9 +439,10 @@ if (searchForm && typeBar) {
       };
       const cards = {
         songs: [
-          ...publishedSongs.map(song => [song.title, song.artist, null, () => showDetail(song.title, [publishedSearchRow(song)]), song.id]),
+          ...publishedSongs.map(song => [song.title, song.artist, null,
+            () => showDetail(song.title, [publishedSearchRow(song)]), '/api/songs/' + song.id + '/audio']),
           ...catalogSongs.map(track => [track.title, track.release.artist, track.video,
-            () => showDetail(track.title, officialRows([track.release], candidate => candidate.video === track.video))])
+            () => showDetail(track.title, officialRows([track.release], candidate => candidate.title === track.title)), track.audioSrc])
         ],
         artists: artists.map(artist => [artist, '', officialReleases.find(release => release.artist === artist)?.tracks[0]?.video,
           () => showArtistOnHome(artist, browse.artists)]),
@@ -429,7 +458,7 @@ if (searchForm && typeBar) {
         shelf.parentElement.hidden = !visible;
         hasResults ||= visible;
         const shown = words.length || category !== 'all' ? matches : matches.slice(0, 4);
-        shelf.replaceChildren(...shown.map(([name, credit, video, open, songId]) => {
+        shelf.replaceChildren(...shown.map(([name, credit, video, open, audioSrc]) => {
           const row = document.createElement('li');
           const card = document.createElement('button');
           card.type = 'button';
@@ -458,7 +487,7 @@ if (searchForm && typeBar) {
           card.append(art, label);
           card.onclick = () => { opener = card; open(); };
           row.append(card);
-          if (songId) row.append(trackPlayButton(name, credit, '/api/songs/' + songId + '/audio'));
+          if (audioSrc) row.append(trackPlayButton(name, credit, audioSrc));
           return row;
         }));
       }
