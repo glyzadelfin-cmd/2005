@@ -1109,7 +1109,7 @@
       element('create-account-page').hidden = page !== 'create-account-page';
       element('home').hidden = page !== 'home';
       const miniPlayer = element('mini-player');
-      const playerDock = element(page === 'home' ? 'hero-actions' : 'floating-player');
+      const playerDock = element(page === 'home' && !miniPlayer.classList.contains('has-video') ? 'hero-actions' : 'floating-player');
       if (miniPlayer.parentElement !== playerDock) {
         if (playerDock.moveBefore) playerDock.moveBefore(miniPlayer, null);
         else playerDock.append(miniPlayer);
@@ -1209,7 +1209,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=movable-player"></script>
+  <script type="module" src="./releases.js?v=viewport-player"></script>
 </body>
 </html>
 

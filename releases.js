@@ -186,6 +186,8 @@ function trackPlayButton(title, artist, source, videoId) {
       return;
     }
     clearPlayingMedia();
+    const dock = !embed && !element('home').hidden ? element('hero-actions') : element('floating-player');
+    if (miniPlayer.parentElement !== dock) dock.append(miniPlayer);
     element('playing-title').textContent = title;
     element('playing-artist').textContent = artist;
     const player = document.createElement(embed ? 'iframe' : 'audio');
