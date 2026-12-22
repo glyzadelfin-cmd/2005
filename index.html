@@ -184,7 +184,9 @@
     .mini-player.has-video:not([hidden]) { grid-template-columns: minmax(0, 1fr) auto; padding: .65rem; background: var(--background); border: 1px solid var(--border); border-radius: .8rem; }
     .mini-player.has-video #playing-media { grid-column: 1 / -1; grid-row: 2; }
     .mini-player.has-video iframe { display: block; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; border: 0; }
-    .mini-player.has-video .mini-player-close { grid-column: 2; grid-row: 1; }
+    .mini-player-actions { display: flex; gap: .3rem; }
+    .mini-player.has-video .mini-player-actions { grid-column: 2; grid-row: 1; }
+    .mini-player-next:disabled { opacity: .35; cursor: default; }
     .hero-actions .mini-player { position: static; width: min(28rem, 55%); margin-inline-start: auto; }
     .hero-actions .mini-player.has-video { position: fixed; width: min(31rem, calc(100% - 2rem)); }
     @media (max-width: 640px) {
@@ -436,6 +438,7 @@
         </div>
         <p id="music-status" role="status"></p>
         <ul id="music-results" aria-label="Music results"></ul>
+        <button id="more-music-results" type="button" hidden>Load more songs</button>
       </section>
   </section>
   <section class="library" id="my-library" aria-label="Your playlist library" hidden>
@@ -648,7 +651,10 @@
       <span id="playing-artist" class="song-artist"></span>
     </div>
     <div id="playing-media"></div>
-    <button id="close-player" class="mini-player-close" type="button" aria-label="Stop playback and close player">×</button>
+    <div class="mini-player-actions">
+      <button id="next-track" class="mini-player-close mini-player-next" type="button" aria-label="Next track" title="Next track" disabled><span aria-hidden="true">⏭</span></button>
+      <button id="close-player" class="mini-player-close" type="button" aria-label="Stop playback and close player">×</button>
+    </div>
   </aside>
   </div>
   <div id="site-footer-root" class="w-full" style="width: 100%">
@@ -1112,7 +1118,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=international-and-cover-edit"></script>
+  <script type="module" src="./releases.js?v=next-and-catalog"></script>
 </body>
 </html>
 

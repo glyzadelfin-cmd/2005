@@ -37,34 +37,38 @@ const youtubeChannels = new Map([
 const youtubeSearches = new Map();
 const youtubeVideoId = /^[\w-]{11}$/;
 
-async function youtubeSearch(query, key) {
+async function youtubeSearch(query, key, pageToken) {
   const signal = AbortSignal.timeout(8000);
   async function get(resource, params) {
     const response = await fetch('https://www.googleapis.com/youtube/v3/' + resource + '?' + new URLSearchParams(params), {
       signal, headers: { 'X-Goog-Api-Key': key }
     });
     if (!response.ok) throw Error('YouTube catalog lookup failed');
-    return (await response.json()).items;
+    return response.json();
   }
-  const results = await get('search', {
+  const { items: results, nextPageToken } = await get('search', {
     part: 'snippet', q: query, type: 'video', videoCategoryId: '10',
-    videoEmbeddable: 'true', regionCode: 'PH', maxResults: '40'
+    videoEmbeddable: 'true', regionCode: 'PH', maxResults: '50',
+    ...(pageToken ? { pageToken } : {})
   });
-  const ids = results.filter(item => youtubeChannels.has(item.snippet.channelId))
+  const ids = results.filter(item => youtubeChannels.has(item.snippet.channelId) || / - Topic$/.test(item.snippet.channelTitle))
     .map(item => item.id.videoId).filter(id => youtubeVideoId.test(id));
-  if (!ids.length) return [];
-  const videos = await get('videos', { part: 'snippet,status,contentDetails', id: ids.join(',') });
-  return videos.filter(video => {
+  if (!ids.length) return { tracks: [], nextPageToken };
+  const { items: videos } = await get('videos', { part: 'snippet,status,contentDetails', id: ids.join(',') });
+  const tracks = videos.filter(video => {
     const { snippet, status, contentDetails } = video;
     const region = contentDetails.regionRestriction;
-    return youtubeChannels.has(snippet.channelId) && status.embeddable && status.privacyStatus === 'public' &&
+    const officialSource = youtubeChannels.has(snippet.channelId) ||
+      (/ - Topic$/.test(snippet.channelTitle) && /^Provided to YouTube by /m.test(snippet.description));
+    return officialSource && status.embeddable && status.privacyStatus === 'public' &&
       snippet.liveBroadcastContent === 'none' && contentDetails.licensedContent &&
       !region?.blocked?.includes('PH') && (!region?.allowed || region.allowed.includes('PH')) &&
       (/provided to youtube by/i.test(snippet.description) || /official (?:music|lyric) video|official audio/i.test(snippet.title)) &&
       !/\b(?:remix(?:es)?|cover(?:ed)? by|karaoke|mashup|sped up|slowed|live performance|live at|instrumental|reaction|teaser)\b/i.test(snippet.title);
   }).map(({ id, snippet }) => ({
-    title: snippet.title, artist: youtubeChannels.get(snippet.channelId), video: id
+    title: snippet.title, artist: youtubeChannels.get(snippet.channelId) || snippet.channelTitle.replace(/ - Topic$/, ''), video: id
   }));
+  return { tracks, nextPageToken };
 }
 
 app.get('/api/catalog/search', async (req, res) => {
@@ -72,15 +76,19 @@ app.get('/api/catalog/search', async (req, res) => {
   if (!query || query.length > 120) return res.status(400).json({ error: 'Enter a search of up to 120 characters.' });
   const key = process.env.YOUTUBE_API_KEY;
   if (!key) return res.json({ connected: false, tracks: [] });
-  const normalized = query.toLowerCase().replace(/\s+/g, ' ');
+  const pageToken = req.query.page;
+  if (pageToken !== undefined && (typeof pageToken !== 'string' || !/^[\w=-]{1,256}$/.test(pageToken))) {
+    return res.status(400).json({ error: 'Invalid catalog page.' });
+  }
+  const normalized = JSON.stringify([query.toLowerCase().replace(/\s+/g, ' '), pageToken]);
   let search = youtubeSearches.get(normalized);
   if (!search || search.expires < Date.now()) {
     if (youtubeSearches.size >= 100) youtubeSearches.delete(youtubeSearches.keys().next().value);
-    search = { expires: Date.now() + 10 * 60 * 1000, tracks: youtubeSearch(query, key) };
+    search = { expires: Date.now() + 10 * 60 * 1000, result: youtubeSearch(query, key, pageToken) };
     youtubeSearches.set(normalized, search);
   }
   try {
-    return res.json({ connected: true, tracks: await search.tracks });
+    return res.json({ connected: true, ...await search.result });
   } catch {
     if (youtubeSearches.get(normalized) === search) youtubeSearches.delete(normalized);
     return res.status(503).json({ error: 'Additional official releases are temporarily unavailable.' });

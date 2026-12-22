@@ -66,6 +66,18 @@ async function request(path, options) {
 const miniPlayer = element('mini-player');
 const playingMedia = element('playing-media');
 let playbackTrigger;
+const nextTrack = element('next-track');
+let upcoming = [];
+
+nextTrack.onclick = () => {
+  const next = upcoming.shift();
+  if (next) {
+    const remaining = upcoming;
+    next.click();
+    upcoming = remaining;
+  }
+  nextTrack.disabled = upcoming.length === 0;
+};
 
 function clearPlayingMedia() {
   playingMedia.querySelector('audio')?.pause();
@@ -78,6 +90,8 @@ element('close-player')?.addEventListener('click', () => {
   miniPlayer.hidden = true;
   if (playbackTrigger?.isConnected && !playbackTrigger.closest('[hidden]')) playbackTrigger.focus();
   playbackTrigger = null;
+  upcoming = [];
+  nextTrack.disabled = true;
 });
 
 function trackPlayButton(title, artist, source, videoId) {
@@ -90,6 +104,12 @@ function trackPlayButton(title, artist, source, videoId) {
   button.setAttribute('aria-label', 'Play ' + title + ' by ' + artist);
   button.onclick = event => {
     playbackTrigger = event?.currentTarget ?? button;
+    const list = playbackTrigger.closest('ul, ol');
+    const tracks = Array.from(list?.querySelectorAll('button.track-play') ?? []);
+    const position = tracks.indexOf(playbackTrigger);
+    if (position >= 0) upcoming = tracks.slice(position + 1);
+    else upcoming = [];
+    nextTrack.disabled = upcoming.length === 0;
     const current = playingMedia.firstElementChild;
     if (current?.getAttribute('src') === mediaUrl) {
       if (embed) miniPlayer.scrollIntoView({ block: 'nearest' });
@@ -484,6 +504,8 @@ if (searchForm && typeBar) {
   const queryField = element('music-query');
   const feedback = element('music-status');
   const results = element('music-results');
+  const moreResults = element('more-music-results');
+  let nextPage;
   const recentPanel = element('recent-searches');
   const recentList = element('recent-queries');
   const historyKey = '2005-music-recent-searches';
@@ -682,6 +704,8 @@ if (searchForm && typeBar) {
       ];
     }
     results.replaceChildren(...rows);
+    moreResults.hidden = resultType !== 'songs' || !nextPage;
+    moreResults.disabled = lookupPending;
     feedback.textContent = lookupPending && resultType !== 'albums' ? 'Looking for more official releases…'
       : lookupFailed && resultType !== 'albums' ? 'Additional official releases are temporarily unavailable.'
       : rows.length ? '' : 'No ' + resultType + ' found in the catalog.';
@@ -716,9 +740,8 @@ if (searchForm && typeBar) {
 
   async function search(value) {
     lookup?.abort();
-    const controller = new AbortController();
-    lookup = controller;
     query = value;
+    nextPage = undefined;
     additionalReleases = [];
     lookupFailed = false;
     lookupPending = query.length >= 2;
@@ -729,14 +752,30 @@ if (searchForm && typeBar) {
     }
     renderSearch();
     if (!lookupPending) return;
+    await loadCatalogPage();
+  }
+
+  async function loadCatalogPage(page) {
+    const controller = new AbortController();
+    lookup = controller;
+    lookupPending = true;
+    lookupFailed = false;
+    renderSearch();
     try {
-      const { tracks } = await request('/api/catalog/search?' + new URLSearchParams({ q: query }), {
+      const params = new URLSearchParams({ q: query });
+      if (page) params.set('page', page);
+      const { tracks, nextPageToken } = await request('/api/catalog/search?' + params, {
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
       });
       if (controller.signal.aborted) return;
       const known = new Set(officialReleases.flatMap(release => release.tracks.map(track => track.video)));
-      additionalReleases = tracks.filter(track => /^[\w-]{11}$/.test(track.video) && !known.has(track.video))
-        .map(track => ({ artist: track.artist, tracks: [track] }));
+      for (const release of additionalReleases) known.add(release.tracks[0].video);
+      for (const track of tracks) {
+        if (!/^[\w-]{11}$/.test(track.video) || known.has(track.video)) continue;
+        known.add(track.video);
+        additionalReleases.push({ artist: track.artist, tracks: [track] });
+      }
+      nextPage = nextPageToken === page ? undefined : nextPageToken;
     } catch {
       if (controller.signal.aborted) return;
       lookupFailed = true;
@@ -744,6 +783,10 @@ if (searchForm && typeBar) {
     lookupPending = false;
     if (!viewingDetails) renderSearch();
   }
+
+  moreResults.onclick = () => {
+    if (nextPage && !lookupPending) loadCatalogPage(nextPage);
+  };
 
   for (const button of typeBar.children) {
     button.onclick = () => {
