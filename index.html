@@ -162,6 +162,12 @@
     }
     .explore-detail { margin-top: 1rem; }
     .explore-shelf small { display: block; margin-top: .2rem; }
+    .explore-shelf { padding: 0; border: 0; background: transparent; }
+    #home-explore-songs { display: block; }
+    #home-explore-songs li, #home-playlists li { display: flex; align-items: center; gap: .7rem; padding: .4rem 0; border-bottom: 1px solid var(--border); }
+    #home-explore-songs .explore-card { grid-template-columns: 2.8rem minmax(0, 1fr); align-items: center; padding: .2rem; background: transparent; border-color: transparent; }
+    #home-explore-songs .explore-art { width: 2.8rem; }
+    #home-explore-songs .track-play { position: static; flex: 0 0 auto; }
     .explore-more { display: inline-block; margin-top: .85rem; }
     @media (prefers-reduced-motion: no-preference) {
       .explore-revealed .explore-shelf { animation: studio-rise .55s ease-out both; }
@@ -469,6 +475,12 @@
             <ul id="playlist-tracks" aria-label="Playlist tracks"></ul>
           </section>
         </div>
+  </section>
+  <section class="library" id="home-playlists" aria-labelledby="home-playlists-title">
+    <div class="panel">
+      <h2 id="home-playlists-title">Public playlists</h2>
+      <ul id="home-playlist-list"></ul>
+    </div>
   </section>
   <section class="library" id="shared-playlist" aria-labelledby="shared-playlist-title" hidden>
     <div class="playlist-card">
@@ -898,6 +910,13 @@
         } catch { window.prompt('Copy this playlist link', url); }
       };
       actions.append(rename, share, remove);
+      const listing = document.createElement('button');
+      listing.type = 'button';
+      listing.textContent = playlist.listed ? 'Remove from Home' : 'Publish on Home';
+      listing.onclick = () => save({
+        ...playlist, shared: true, listed: !playlist.listed
+      }, playlist.listed ? 'Removed from Home. Your share link still works.' : 'Playlist published on Home.');
+      actions.append(listing);
       if (playlist.shared) {
         const revoke = document.createElement('button');
         revoke.type = 'button';
@@ -1015,10 +1034,49 @@
       document.body.classList.toggle('has-scrolled', window.scrollY > 24);
     }, { passive: true });
 
+    const samplePlaylists = new Map([
+      ['pop-picks', { name: 'Pop Picks', tracks: [
+        ['Dynamite', 'BTS', 'gdZLi9oWNZg'],
+        ['BIRDS OF A FEATHER', 'Billie Eilish', 'V9PVRfjEBTI'],
+        ['Blinding Lights', 'The Weeknd', '4NRXx6U8ABQ']
+      ] }],
+      ['opm-picks', { name: 'OPM Picks', tracks: [
+        ['Pantropiko', 'BINI', 'L4KvD79RwbM'],
+        ['Bibingka', 'Ben&Ben', 'AIRCTJREWKM'],
+        ['Multo', 'Cup of Joe', '2cL2LkST4a4']
+      ] }]
+    ]);
+
+    async function loadHomePlaylists() {
+      function linkRow(id, name, sample = false) {
+        const row = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = '#playlist/' + id;
+        link.textContent = name;
+        row.append(link);
+        if (sample) {
+          const label = document.createElement('small');
+          label.textContent = 'Sample playlist';
+          row.append(label);
+        }
+        return row;
+      }
+      const list = element('home-playlist-list');
+      const samples = [...samplePlaylists].map(([id, playlist]) => linkRow(id, playlist.name, true));
+      list.replaceChildren(...samples);
+      try {
+        const response = await fetch('/api/public-playlists', { cache: 'no-store' });
+        if (!response.ok) return;
+        const playlists = await response.json();
+        list.replaceChildren(...samples, ...playlists.map(({ id, name }) => linkRow(id, name)));
+      } catch { /* Sample playlists remain available. */ }
+    }
+
     function showPage() {
       const hash = window.location.hash.slice(1);
       const releaseId = hash.match(/^release\/([A-Za-z0-9]{22})$/)?.[1];
-      const sharedId = hash.match(/^playlist\/([a-f0-9-]{36})$/i)?.[1];
+      const playlistSlug = hash.match(/^playlist\/([a-z0-9-]+)$/i)?.[1];
+      const sharedId = playlistSlug && (samplePlaylists.has(playlistSlug) || /^[a-f0-9-]{36}$/i.test(playlistSlug)) ? playlistSlug : null;
       const page = sharedId ? 'shared-playlist' : releaseId ? 'release' : ['search', 'my-library', 'publish', 'profile', 'settings', 'sign-in', 'create-account-page'].includes(hash) ? hash : 'home';
       element('shared-playlist').hidden = !sharedId;
       if (sharedId) showSharedPlaylist(sharedId);
@@ -1037,6 +1095,8 @@
       }
       element('community').hidden = page !== 'home';
       element('home-explore').hidden = page !== 'home';
+      element('home-playlists').hidden = page !== 'home';
+      if (page === 'home') loadHomePlaylists();
       element('search').hidden = page !== 'search';
       element('my-library').hidden = page !== 'my-library';
       element('publish').hidden = page !== 'publish';
@@ -1063,9 +1123,15 @@
       status.textContent = 'Loading playlist…';
       const current = () => location.hash === '#playlist/' + id;
       try {
-        const response = await fetch('/api/shared-playlists/' + id, { cache: 'no-store' });
-        if (!response.ok) throw new Error();
-        const playlist = await response.json();
+        const sample = samplePlaylists.get(id);
+        let playlist;
+        if (sample) {
+          playlist = { name: sample.name, tracks: sample.tracks.map(([title, artist, id]) => ({ kind: 'catalog', title, artist, id })) };
+        } else {
+          const response = await fetch('/api/shared-playlists/' + id, { cache: 'no-store' });
+          if (!response.ok) throw new Error();
+          playlist = await response.json();
+        }
         if (!current()) return;
         title.textContent = playlist.name;
         list.replaceChildren(...playlist.tracks.map((track, index) => trackRow(track, playlist, index, true)));

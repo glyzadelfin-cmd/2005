@@ -135,10 +135,16 @@ if (ready) {
     revision integer NOT NULL DEFAULT 0
   )`);
   await pool.query('CREATE INDEX IF NOT EXISTS music_playlists_owner_idx ON music_playlists(owner_id)');
+  await pool.query('ALTER TABLE music_playlists ADD COLUMN IF NOT EXISTS listed boolean NOT NULL DEFAULT false');
   const playlistId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   app.get('/api/playlists', account, async (req, res) => {
     res.set('Cache-Control', 'no-store');
-    const { rows } = await pool.query('SELECT id,name,tracks,shared,revision FROM music_playlists WHERE owner_id=$1 ORDER BY name,id', [req.user.id]);
+    const { rows } = await pool.query('SELECT id,name,tracks,shared,listed,revision FROM music_playlists WHERE owner_id=$1 ORDER BY name,id', [req.user.id]);
+    res.json(rows);
+  });
+  app.get('/api/public-playlists', async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const { rows } = await pool.query('SELECT id,name FROM music_playlists WHERE shared AND listed ORDER BY name,id');
     res.json(rows);
   });
   app.get('/api/shared-playlists/:id', async (req, res) => {
@@ -154,19 +160,21 @@ if (ready) {
   });
   app.put('/api/playlists/:id', sameOrigin, account, express.json({ limit: '128kb' }), async (req, res) => {
     const { id } = req.params;
-    const { name, tracks, shared, revision } = req.body ?? {};
+    const { name, tracks, shared, listed, revision } = req.body ?? {};
     const validTrack = track => track && typeof track === 'object' &&
       ['published', 'catalog', 'licensed'].includes(track.kind) && typeof track.id === 'string' && track.id.length <= 500 &&
       typeof track.title === 'string' && track.title.length <= 240 && typeof track.artist === 'string' && track.artist.length <= 200;
     if (!playlistId.test(id) || typeof name !== 'string' || !name.trim() || name.length > 60 ||
       !Array.isArray(tracks) || tracks.length > 200 || !tracks.every(validTrack) || typeof shared !== 'boolean' ||
+      (listed !== undefined && typeof listed !== 'boolean') ||
       (revision !== null && (!Number.isInteger(revision) || revision < 0 || revision > 2147483646))) return res.sendStatus(400);
-    const args = [id, req.user.id, name.trim(), JSON.stringify(tracks), shared];
+    const args = [id, req.user.id, name.trim(), JSON.stringify(tracks), shared, listed ?? null];
     const { rows: [playlist] } = revision === null
-      ? await pool.query(`INSERT INTO music_playlists (id,owner_id,name,tracks,shared) VALUES ($1,$2,$3,$4,$5)
-          ON CONFLICT DO NOTHING RETURNING id,name,tracks,shared,revision`, args)
-      : await pool.query(`UPDATE music_playlists SET name=$3,tracks=$4,shared=$5,revision=revision+1
-          WHERE id=$1 AND owner_id=$2 AND revision=$6 RETURNING id,name,tracks,shared,revision`, [...args, revision]);
+      ? await pool.query(`INSERT INTO music_playlists (id,owner_id,name,tracks,shared,listed)
+          VALUES ($1,$2,$3,$4,$5,$5 AND COALESCE($6,false))
+          ON CONFLICT DO NOTHING RETURNING id,name,tracks,shared,listed,revision`, args)
+      : await pool.query(`UPDATE music_playlists SET name=$3,tracks=$4,shared=$5,listed=$5 AND COALESCE($6,listed),revision=revision+1
+          WHERE id=$1 AND owner_id=$2 AND revision=$7 RETURNING id,name,tracks,shared,listed,revision`, [...args, revision]);
     if (!playlist) return res.sendStatus(409);
     res.json(playlist);
   });
