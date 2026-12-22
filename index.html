@@ -189,6 +189,9 @@
     .mini-player-next:disabled { opacity: .35; cursor: default; }
     .hero-actions .mini-player { position: static; width: min(28rem, 55%); margin-inline-start: auto; }
     .hero-actions .mini-player.has-video { position: fixed; width: min(31rem, calc(100% - 2rem)); }
+    .mini-player.has-video.video-compact { width: min(23rem, calc(100% - 2rem)); }
+    #resize-video-player { display: none; }
+    .mini-player.has-video #resize-video-player { display: block; }
     @media (max-width: 640px) {
       .hero-actions .mini-player { width: min(28rem, 100%); margin-inline-start: 0; }
     }
@@ -652,6 +655,7 @@
     </div>
     <div id="playing-media"></div>
     <div class="mini-player-actions">
+      <button id="resize-video-player" class="mini-player-close" type="button" aria-label="Compact video player" title="Compact video player" aria-pressed="false"><span aria-hidden="true">↘</span></button>
       <button id="next-track" class="mini-player-close mini-player-next" type="button" aria-label="Next track" title="Next track" disabled><span aria-hidden="true">⏭</span></button>
       <button id="close-player" class="mini-player-close" type="button" aria-label="Stop playback and close player">×</button>
     </div>
@@ -1118,7 +1122,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=next-and-catalog"></script>
+  <script type="module" src="./releases.js?v=video-popup-size"></script>
 </body>
 </html>
 

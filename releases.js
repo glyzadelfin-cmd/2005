@@ -67,7 +67,17 @@ const miniPlayer = element('mini-player');
 const playingMedia = element('playing-media');
 let playbackTrigger;
 const nextTrack = element('next-track');
+const resizeVideo = element('resize-video-player');
 let upcoming = [];
+
+resizeVideo.onclick = () => {
+  const compact = miniPlayer.classList.toggle('video-compact');
+  const label = compact ? 'Expand video player' : 'Compact video player';
+  resizeVideo.setAttribute('aria-pressed', String(compact));
+  resizeVideo.setAttribute('aria-label', label);
+  resizeVideo.title = label;
+  resizeVideo.firstElementChild.textContent = compact ? '↗' : '↘';
+};
 
 nextTrack.onclick = () => {
   const next = upcoming.shift();
