@@ -198,7 +198,24 @@
     .mini-player-next:disabled { opacity: .35; cursor: default; }
     .hero-actions .mini-player { position: static; width: min(28rem, 55%); margin-inline-start: auto; }
     .hero-actions .mini-player.has-video { position: fixed; width: min(31rem, calc(100% - 2rem)); }
-    .mini-player.has-video.video-compact { width: min(23rem, calc(100% - 2rem)); }
+    #mini-player.has-video {
+      width: min(var(--video-width, 31rem), calc(100vw - 16px), max(224px, calc((100dvh - 108px) * 1.7778)));
+      left: var(--video-x, auto);
+      top: var(--video-y, auto);
+      right: var(--video-right, 1rem);
+      bottom: var(--video-bottom, 1rem);
+      margin: 0;
+    }
+    #mini-player.has-video.video-compact { width: min(15rem, calc(100vw - 16px)); }
+    .has-video .song-details { cursor: grab; touch-action: none; user-select: none; padding-left: 1rem; }
+    .has-video .song-details:active { cursor: grabbing; }
+    #video-grip { display: none; }
+    .has-video #video-grip {
+      display: grid; place-items: center; position: absolute; top: -5px; left: -5px;
+      width: 30px; height: 30px; padding: 0; color: var(--gold); font-size: 1.1rem;
+      background: transparent; border: 0; touch-action: none; cursor: nwse-resize;
+    }
+    .has-video.adjusting iframe { pointer-events: none; }
     #resize-video-player { display: none; }
     .mini-player.has-video #resize-video-player { display: block; }
     @media (max-width: 640px) {
@@ -664,6 +681,7 @@
   </dialog>
   <div id="floating-player">
   <aside id="mini-player" class="mini-player" aria-label="Now playing" hidden>
+    <button id="video-grip" type="button" aria-label="Resize video with arrow keys or drag" title="Drag to resize">◤</button>
     <div class="song-details" aria-live="polite">
       <strong id="playing-title" class="song-title"></strong>
       <span id="playing-artist" class="song-artist"></span>
@@ -1191,7 +1209,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=video-popup-size"></script>
+  <script type="module" src="./releases.js?v=movable-player"></script>
 </body>
 </html>
 

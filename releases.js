@@ -70,14 +70,73 @@ const nextTrack = element('next-track');
 const resizeVideo = element('resize-video-player');
 let upcoming = [];
 
-resizeVideo.onclick = () => {
-  const compact = miniPlayer.classList.toggle('video-compact');
+function setCompact(compact) {
+  miniPlayer.classList.toggle('video-compact', compact);
   const label = compact ? 'Expand video player' : 'Compact video player';
   resizeVideo.setAttribute('aria-pressed', String(compact));
   resizeVideo.setAttribute('aria-label', label);
   resizeVideo.title = label;
   resizeVideo.firstElementChild.textContent = compact ? '↗' : '↘';
+}
+
+function placeVideo(x, y) {
+  const bounds = miniPlayer.getBoundingClientRect();
+  const style = miniPlayer.style;
+  style.setProperty('--video-right', 'auto');
+  style.setProperty('--video-bottom', 'auto');
+  style.setProperty('--video-x', Math.max(0, Math.min(x, innerWidth - bounds.width)) + 'px');
+  style.setProperty('--video-y', Math.max(0, Math.min(y, innerHeight - bounds.height)) + 'px');
+}
+
+function fitVideo(rect) {
+  placeVideo(rect.right - miniPlayer.offsetWidth, rect.bottom - miniPlayer.offsetHeight);
+}
+
+resizeVideo.onclick = () => {
+  const rect = miniPlayer.getBoundingClientRect();
+  setCompact(!miniPlayer.classList.contains('video-compact'));
+  fitVideo(rect);
 };
+
+function sizeVideo(rect, change) {
+  setCompact(false);
+  miniPlayer.style.setProperty('--video-width', Math.max(232, Math.min(innerWidth - 16, rect.width + change)) + 'px');
+  fitVideo(rect);
+}
+
+const grip = element('video-grip');
+const dragTitle = miniPlayer.querySelector('.song-details');
+dragTitle.title = 'Drag to move video';
+for (const handle of [grip, dragTitle]) {
+  handle.onpointerdown = event => {
+    if (!miniPlayer.classList.contains('has-video') || event.button !== 0 || !event.isPrimary) return;
+    const rect = miniPlayer.getBoundingClientRect();
+    handle.setPointerCapture(event.pointerId);
+    miniPlayer.classList.add('adjusting');
+    handle.onpointermove = move => {
+      if (move.pointerId !== event.pointerId) return;
+      const dx = move.clientX - event.clientX;
+      const dy = move.clientY - event.clientY;
+      if (handle === grip) sizeVideo(rect, Math.abs(dx) >= Math.abs(dy) ? -dx : -dy * 16 / 9);
+      else placeVideo(rect.left + dx, rect.top + dy);
+    };
+    handle.onlostpointercapture = () => {
+      handle.onpointermove = null;
+      miniPlayer.classList.remove('adjusting');
+    };
+  };
+}
+grip.onkeydown = event => {
+  if (!['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  sizeVideo(miniPlayer.getBoundingClientRect(), ['ArrowUp', 'ArrowLeft'].includes(event.key) ? 24 : -24);
+};
+window.addEventListener('resize', () => {
+  if (miniPlayer.classList.contains('has-video')) {
+    const rect = miniPlayer.getBoundingClientRect();
+    placeVideo(rect.left, rect.top);
+  }
+});
 
 nextTrack.onclick = () => {
   const next = upcoming.shift();
