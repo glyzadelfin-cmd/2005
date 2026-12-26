@@ -24,74 +24,46 @@ app.get('/health', (_req, res) => res.sendStatus(200));
 app.use('/library-ui', express.static(fileURLToPath(new URL('./dist/library-ui/', import.meta.url))));
 app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
-const youtubeChannels = new Map([
-  ['UCtOcDBKgyr-f50SgbMErFkQ', 'BINI'],
-  ['UC_hHN8w3v5AvhJ-krvylfiQ', 'BINI'],
-  ['UCPq0kgKjpNzryoNbRp5eUyQ', 'Cup of Joe'],
-  ['UCgz-JXAkpKjIli7OTg_QM5g', 'Cup of Joe'],
-  ['UCvZSH_P_BK9oWuku0uVACSw', 'Gloc-9'],
-  ['UCJP1ja0mfMvS5y_3V_PIaiw', 'Ben&Ben'],
-  ['UCw1TtxB5TZ09_Lnwp2vd11w', 'KASSA'],
-  ['UCwnkC6wZCJaQqo8eilq2AWQ', 'Eraserheads']
-]);
-const youtubeSearches = new Map();
-const youtubeVideoId = /^[\w-]{11}$/;
+const catalogCache = new Map();
 
-async function youtubeSearch(query, key, pageToken) {
-  const signal = AbortSignal.timeout(8000);
-  async function get(resource, params) {
-    const response = await fetch('https://www.googleapis.com/youtube/v3/' + resource + '?' + new URLSearchParams(params), {
-      signal, headers: { 'X-Goog-Api-Key': key }
-    });
-    if (!response.ok) throw Error('YouTube catalog lookup failed');
-    return response.json();
-  }
-  const { items: results, nextPageToken } = await get('search', {
-    part: 'snippet', q: query, type: 'video', videoCategoryId: '10',
-    videoEmbeddable: 'true', regionCode: 'PH', maxResults: '50',
-    ...(pageToken ? { pageToken } : {})
-  });
-  const ids = results.filter(item => youtubeChannels.has(item.snippet.channelId) || / - Topic$/.test(item.snippet.channelTitle))
-    .map(item => item.id.videoId).filter(id => youtubeVideoId.test(id));
-  if (!ids.length) return { tracks: [], nextPageToken };
-  const { items: videos } = await get('videos', { part: 'snippet,status,contentDetails', id: ids.join(',') });
-  const tracks = videos.filter(video => {
-    const { snippet, status, contentDetails } = video;
-    const region = contentDetails.regionRestriction;
-    const officialSource = youtubeChannels.has(snippet.channelId) ||
-      (/ - Topic$/.test(snippet.channelTitle) && /^Provided to YouTube by /m.test(snippet.description));
-    return officialSource && status.embeddable && status.privacyStatus === 'public' &&
-      snippet.liveBroadcastContent === 'none' && contentDetails.licensedContent &&
-      !region?.blocked?.includes('PH') && (!region?.allowed || region.allowed.includes('PH')) &&
-      (/provided to youtube by/i.test(snippet.description) || /official (?:music|lyric) video|official audio/i.test(snippet.title)) &&
-      !/\b(?:remix(?:es)?|cover(?:ed)? by|karaoke|mashup|sped up|slowed|live performance|live at|instrumental|reaction|teaser)\b/i.test(snippet.title);
-  }).map(({ id, snippet }) => ({
-    title: snippet.title, artist: youtubeChannels.get(snippet.channelId) || snippet.channelTitle.replace(/ - Topic$/, ''), video: id
+async function audiusPage(query, offset) {
+  const url = new URL('https://api.audius.co/v1/tracks/' + (query ? 'search' : 'trending'));
+  const params = new URLSearchParams({ app_name: '2005Music', limit: '50', offset });
+  if (query) params.set('query', query);
+  else params.set('time', 'allTime');
+  url.search = params;
+  const response = await fetch(url, { signal: AbortSignal.timeout(8500) });
+  if (!response.ok) throw Error('Audius unavailable');
+  const { data } = await response.json();
+  const tracks = data.filter(track =>
+    track.is_streamable && track.is_available && !track.is_stream_gated &&
+    !track.is_unlisted && !track.remix_of?.tracks?.length && !track.cover_original_artist &&
+    track.duration >= 60 && track.duration <= 900 && track.user?.name && track.title &&
+    /^[a-zA-Z0-9]+$/.test(track.id) &&
+    !/\b(remix|remixes|mix|cover|karaoke|mashup|sped up|slowed|bootleg|flip|edit|rework|snippet|preview|playlist)\b/i.test(track.title)
+  ).map(track => ({
+    id: track.id, title: track.title, artist: track.user.name,
+    artwork: track.artwork?.['150x150'] || null
   }));
-  return { tracks, nextPageToken };
+  return { tracks, nextPageToken: data.length === 50 ? String(Number(offset) + 50) : undefined };
 }
 
 app.get('/api/catalog/search', async (req, res) => {
   const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-  if (!query || query.length > 120) return res.status(400).json({ error: 'Enter a search of up to 120 characters.' });
-  const key = process.env.YOUTUBE_API_KEY;
-  if (!key) return res.json({ connected: false, tracks: [] });
-  const pageToken = req.query.page;
-  if (pageToken !== undefined && (typeof pageToken !== 'string' || !/^[\w=-]{1,256}$/.test(pageToken))) {
-    return res.status(400).json({ error: 'Invalid catalog page.' });
-  }
-  const normalized = JSON.stringify([query.toLowerCase().replace(/\s+/g, ' '), pageToken]);
-  let search = youtubeSearches.get(normalized);
-  if (!search || search.expires < Date.now()) {
-    if (youtubeSearches.size >= 100) youtubeSearches.delete(youtubeSearches.keys().next().value);
-    search = { expires: Date.now() + 10 * 60 * 1000, result: youtubeSearch(query, key, pageToken) };
-    youtubeSearches.set(normalized, search);
+  const offset = req.query.page ?? '0';
+  if (query.length > 120 || typeof offset !== 'string' || !/^\d{1,6}$/.test(offset)) return res.sendStatus(400);
+  const key = JSON.stringify([query.toLowerCase(), offset]);
+  let entry = catalogCache.get(key);
+  if (!entry || entry.expires < Date.now()) {
+    if (catalogCache.size >= 100) catalogCache.delete(catalogCache.keys().next().value);
+    entry = { expires: Date.now() + 300000, result: audiusPage(query, offset) };
+    catalogCache.set(key, entry);
   }
   try {
-    return res.json({ connected: true, ...await search.result });
+    res.json(await entry.result);
   } catch {
-    if (youtubeSearches.get(normalized) === search) youtubeSearches.delete(normalized);
-    return res.status(503).json({ error: 'Additional official releases are temporarily unavailable.' });
+    catalogCache.delete(key);
+    res.status(503).json({ error: 'Audius is temporarily unavailable.' });
   }
 });
 
@@ -162,7 +134,7 @@ if (ready) {
     const { id } = req.params;
     const { name, tracks, shared, listed, revision } = req.body ?? {};
     const validTrack = track => track && typeof track === 'object' &&
-      ['published', 'catalog', 'licensed'].includes(track.kind) && typeof track.id === 'string' && track.id.length <= 500 &&
+      ['published', 'catalog', 'licensed', 'audius'].includes(track.kind) && typeof track.id === 'string' && track.id.length <= 500 &&
       typeof track.title === 'string' && track.title.length <= 240 && typeof track.artist === 'string' && track.artist.length <= 200;
     if (!playlistId.test(id) || typeof name !== 'string' || !name.trim() || name.length > 60 ||
       !Array.isArray(tracks) || tracks.length > 200 || !tracks.every(validTrack) || typeof shared !== 'boolean' ||

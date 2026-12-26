@@ -190,36 +190,12 @@
     .mini-player .song-title { font-size: 1rem; }
     .mini-player-close { width: 2.25rem; height: 2.25rem; padding: 0; border-radius: 50%; font-size: 1.25rem; }
     .mini-player audio { display: block; width: 100%; height: 2.25rem; }
-    .mini-player.has-video:not([hidden]) { grid-template-columns: minmax(0, 1fr) auto; padding: .65rem; background: var(--background); border: 1px solid var(--border); border-radius: .8rem; }
-    .mini-player.has-video #playing-media { grid-column: 1 / -1; grid-row: 2; }
-    .mini-player.has-video iframe { display: block; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; border: 0; }
     .mini-player-actions { display: flex; gap: .3rem; }
-    .mini-player.has-video .mini-player-actions { grid-column: 2; grid-row: 1; }
-    .mini-player-next:disabled { opacity: .35; cursor: default; }
-    .hero-actions .mini-player { position: static; width: min(28rem, 55%); margin-inline-start: auto; }
-    .hero-actions .mini-player.has-video { position: fixed; width: min(31rem, calc(100% - 2rem)); }
-    #mini-player.has-video {
-      width: min(var(--video-width, 31rem), calc(100vw - 16px), max(224px, calc((100dvh - 108px) * 1.7778)));
-      left: var(--video-x, auto);
-      top: var(--video-y, auto);
-      right: var(--video-right, 1rem);
-      bottom: var(--video-bottom, 1rem);
-      margin: 0;
-    }
-    #mini-player.has-video.video-compact { width: min(15rem, calc(100vw - 16px)); }
-    .has-video .song-details { cursor: grab; touch-action: none; user-select: none; padding-left: 1rem; }
-    .has-video .song-details:active { cursor: grabbing; }
-    #video-grip { display: none; }
-    .has-video #video-grip {
-      display: grid; place-items: center; position: absolute; top: -5px; left: -5px;
-      width: 30px; height: 30px; padding: 0; color: var(--gold); font-size: 1.1rem;
-      background: transparent; border: 0; touch-action: none; cursor: nwse-resize;
-    }
-    .has-video.adjusting iframe { pointer-events: none; }
-    #resize-video-player { display: none; }
-    .mini-player.has-video #resize-video-player { display: block; }
-    @media (max-width: 640px) {
-      .hero-actions .mini-player { width: min(28rem, 100%); margin-inline-start: 0; }
+    .mini-player-next:disabled { opacity: .35; }
+    #mini-player { background: var(--surface); padding: .65rem; border-radius: 1rem; box-shadow: 0 6px 32px #0009; }
+    @media (max-width: 540px) {
+      #mini-player:not([hidden]) { grid-template-columns: minmax(0,1fr) auto; }
+      #playing-media { grid-row: 2; grid-column: 1 / -1; }
     }
     #release-player { display: block; background: var(--background); }
     button:not(:disabled):hover { border-color: var(--gold); }
@@ -466,6 +442,7 @@
           <button type="button" data-type="albums" aria-pressed="false">Albums</button>
         </div>
         <p id="music-status" role="status"></p>
+        <p><small>Music from Audius and 2005 Music</small></p>
         <ul id="music-results" aria-label="Music results"></ul>
         <button id="more-music-results" type="button" hidden>Load more songs</button>
       </section>
@@ -681,14 +658,12 @@
   </dialog>
   <div id="floating-player">
   <aside id="mini-player" class="mini-player" aria-label="Now playing" hidden>
-    <button id="video-grip" type="button" aria-label="Resize video with arrow keys or drag" title="Drag to resize">◤</button>
     <div class="song-details" aria-live="polite">
       <strong id="playing-title" class="song-title"></strong>
       <span id="playing-artist" class="song-artist"></span>
     </div>
     <div id="playing-media"></div>
     <div class="mini-player-actions">
-      <button id="resize-video-player" class="mini-player-close" type="button" aria-label="Compact video player" title="Compact video player" aria-pressed="false"><span aria-hidden="true">↘</span></button>
       <button id="next-track" class="mini-player-close mini-player-next" type="button" aria-label="Next track" title="Next track" disabled><span aria-hidden="true">⏭</span></button>
       <button id="close-player" class="mini-player-close" type="button" aria-label="Stop playback and close player">×</button>
     </div>
@@ -798,7 +773,7 @@
       row.className = 'playlist-track';
       const legacy = typeof track === 'number';
       const id = track?.id;
-      const fromSearch = ['published', 'catalog', 'licensed'].includes(track?.kind);
+      const fromSearch = ['published', 'catalog', 'licensed', 'audius'].includes(track?.kind);
       const details = document.createElement('div');
       const tools = document.createElement('div');
       tools.className = 'playlist-track-links';
@@ -810,7 +785,7 @@
         artist.className = 'song-artist';
         artist.textContent = track.artist;
         details.append(title, artist);
-        if (track.kind !== 'catalog' || /^[\w-]{11}$/.test(id ?? '')) {
+        if (track.kind !== 'catalog') {
           const play = document.createElement('button');
           play.type = 'button';
           play.className = 'track-play';
@@ -820,7 +795,7 @@
           tools.append(play);
         } else {
           const unavailable = document.createElement('small');
-          unavailable.textContent = 'Audio unavailable';
+          unavailable.textContent = 'Previous video · Audio unavailable';
           tools.append(unavailable);
         }
       } else if (legacy || spotifyId.test(id ?? '')) {
@@ -1056,16 +1031,15 @@
     }, { passive: true });
 
     const samplePlaylists = new Map([
-      ['pop-picks', { name: 'Pop Picks', tracks: [
-        ['Dynamite', 'BTS', 'gdZLi9oWNZg'],
-        ['BIRDS OF A FEATHER', 'Billie Eilish', 'V9PVRfjEBTI'],
-        ['Blinding Lights', 'The Weeknd', '4NRXx6U8ABQ']
+      ['pop-picks', { name: 'Audius Picks', tracks: [
+        ['Kliptown Empyrean', 'Skrillex', 'G0wyE'],
+        ['Hard Feelings', 'Miquela', 'LKWVl'],
+        ['More Than Enough', 'Alina Baraz', 'y8NWZ']
       ] }],
-      ['opm-picks', { name: 'OPM Picks', tracks: [
-        ['Pantropiko', 'BINI', 'L4KvD79RwbM'],
-        ['Bibingka', 'Ben&Ben', 'AIRCTJREWKM'],
-        ['Multo', 'Cup of Joe', '2cL2LkST4a4']
-      ] }]
+      ['opm-picks', { name: 'Demolee · Stars Falling', tracks:
+        ['Never Ending', 'Breeze Chances', 'Corona Borealis'].map((title, index) =>
+          [title, 'Demolee', 'https://dn601305.us.archive.org/0/items/qd-4264_demolee/qd-4264_Demolee_0' + (index + 1) + '_-_' + title.replaceAll(' ', '_') + '.mp3'])
+      }]
     ]);
 
     async function loadHomePlaylists() {
@@ -1108,12 +1082,6 @@
       element('settings').hidden = page !== 'settings';
       element('create-account-page').hidden = page !== 'create-account-page';
       element('home').hidden = page !== 'home';
-      const miniPlayer = element('mini-player');
-      const playerDock = element(page === 'home' && !miniPlayer.classList.contains('has-video') ? 'hero-actions' : 'floating-player');
-      if (miniPlayer.parentElement !== playerDock) {
-        if (playerDock.moveBefore) playerDock.moveBefore(miniPlayer, null);
-        else playerDock.append(miniPlayer);
-      }
       element('community').hidden = page !== 'home';
       element('home-explore').hidden = page !== 'home';
       element('home-playlists').hidden = page !== 'home';
@@ -1147,7 +1115,7 @@
         const sample = samplePlaylists.get(id);
         let playlist;
         if (sample) {
-          playlist = { name: sample.name, tracks: sample.tracks.map(([title, artist, id]) => ({ kind: 'catalog', title, artist, id })) };
+          playlist = { name: sample.name, tracks: sample.tracks.map(([title, artist, id]) => ({ kind: id.startsWith('https:') ? 'licensed' : 'audius', title, artist, id })) };
         } else {
           const response = await fetch('/api/shared-playlists/' + id, { cache: 'no-store' });
           if (!response.ok) throw new Error();
@@ -1209,7 +1177,7 @@
       updateVisibility();
     }
   </script>
-  <script type="module" src="./releases.js?v=viewport-player"></script>
+  <script type="module" src="./releases.js?v=audius-audio"></script>
 </body>
 </html>
 

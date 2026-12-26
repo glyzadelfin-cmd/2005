@@ -67,76 +67,11 @@ const miniPlayer = element('mini-player');
 const playingMedia = element('playing-media');
 let playbackTrigger;
 const nextTrack = element('next-track');
-const resizeVideo = element('resize-video-player');
 let upcoming = [];
 
-function setCompact(compact) {
-  miniPlayer.classList.toggle('video-compact', compact);
-  const label = compact ? 'Expand video player' : 'Compact video player';
-  resizeVideo.setAttribute('aria-pressed', String(compact));
-  resizeVideo.setAttribute('aria-label', label);
-  resizeVideo.title = label;
-  resizeVideo.firstElementChild.textContent = compact ? '↗' : '↘';
+function streamUrl(id) {
+  return 'https://api.audius.co/v1/tracks/' + encodeURIComponent(id) + '/stream?app_name=2005Music';
 }
-
-function placeVideo(x, y) {
-  const bounds = miniPlayer.getBoundingClientRect();
-  const style = miniPlayer.style;
-  style.setProperty('--video-right', 'auto');
-  style.setProperty('--video-bottom', 'auto');
-  style.setProperty('--video-x', Math.max(0, Math.min(x, innerWidth - bounds.width)) + 'px');
-  style.setProperty('--video-y', Math.max(0, Math.min(y, innerHeight - bounds.height)) + 'px');
-}
-
-function fitVideo(rect) {
-  placeVideo(rect.right - miniPlayer.offsetWidth, rect.bottom - miniPlayer.offsetHeight);
-}
-
-resizeVideo.onclick = () => {
-  const rect = miniPlayer.getBoundingClientRect();
-  setCompact(!miniPlayer.classList.contains('video-compact'));
-  fitVideo(rect);
-};
-
-function sizeVideo(rect, change) {
-  setCompact(false);
-  miniPlayer.style.setProperty('--video-width', Math.max(232, Math.min(innerWidth - 16, rect.width + change)) + 'px');
-  fitVideo(rect);
-}
-
-const grip = element('video-grip');
-const dragTitle = miniPlayer.querySelector('.song-details');
-dragTitle.title = 'Drag to move video';
-for (const handle of [grip, dragTitle]) {
-  handle.onpointerdown = event => {
-    if (!miniPlayer.classList.contains('has-video') || event.button !== 0 || !event.isPrimary) return;
-    const rect = miniPlayer.getBoundingClientRect();
-    handle.setPointerCapture(event.pointerId);
-    miniPlayer.classList.add('adjusting');
-    handle.onpointermove = move => {
-      if (move.pointerId !== event.pointerId) return;
-      const dx = move.clientX - event.clientX;
-      const dy = move.clientY - event.clientY;
-      if (handle === grip) sizeVideo(rect, Math.abs(dx) >= Math.abs(dy) ? -dx : -dy * 16 / 9);
-      else placeVideo(rect.left + dx, rect.top + dy);
-    };
-    handle.onlostpointercapture = () => {
-      handle.onpointermove = null;
-      miniPlayer.classList.remove('adjusting');
-    };
-  };
-}
-grip.onkeydown = event => {
-  if (!['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].includes(event.key)) return;
-  event.preventDefault();
-  sizeVideo(miniPlayer.getBoundingClientRect(), ['ArrowUp', 'ArrowLeft'].includes(event.key) ? 24 : -24);
-};
-window.addEventListener('resize', () => {
-  if (miniPlayer.classList.contains('has-video')) {
-    const rect = miniPlayer.getBoundingClientRect();
-    placeVideo(rect.left, rect.top);
-  }
-});
 
 nextTrack.onclick = () => {
   const next = upcoming.shift();
@@ -151,7 +86,7 @@ nextTrack.onclick = () => {
 function clearPlayingMedia() {
   playingMedia.querySelector('audio')?.pause();
   playingMedia.replaceChildren();
-  miniPlayer.classList.remove('has-video');
+
 }
 
 element('close-player')?.addEventListener('click', () => {
@@ -163,9 +98,7 @@ element('close-player')?.addEventListener('click', () => {
   nextTrack.disabled = true;
 });
 
-function trackPlayButton(title, artist, source, videoId) {
-  const embed = /^[\w-]{11}$/.test(videoId ?? '') && !source;
-  const mediaUrl = embed ? 'https://www.youtube.com/embed/' + videoId + '?autoplay=1&playsinline=1' : source;
+function trackPlayButton(title, artist, mediaUrl) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'track-play';
@@ -181,30 +114,22 @@ function trackPlayButton(title, artist, source, videoId) {
     nextTrack.disabled = upcoming.length === 0;
     const current = playingMedia.firstElementChild;
     if (current?.getAttribute('src') === mediaUrl) {
-      if (embed) miniPlayer.scrollIntoView({ block: 'nearest' });
-      else current.play().catch(() => {});
+      current.play().catch(() => {});
       return;
     }
     clearPlayingMedia();
-    const dock = !embed && !element('home').hidden ? element('hero-actions') : element('floating-player');
-    if (miniPlayer.parentElement !== dock) dock.append(miniPlayer);
     element('playing-title').textContent = title;
     element('playing-artist').textContent = artist;
-    const player = document.createElement(embed ? 'iframe' : 'audio');
-    if (embed) {
-      miniPlayer.classList.add('has-video');
-      player.title = title + ' by ' + artist + ' on YouTube';
-      player.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
-      player.referrerPolicy = 'strict-origin-when-cross-origin';
-    } else {
-      player.controls = true;
-      player.setAttribute('aria-label', title);
-    }
+    const player = document.createElement('audio');
+    player.controls = true;
+    player.setAttribute('aria-label', title);
+    player.onerror = () => {
+      if (player.isConnected) element('playing-artist').textContent = 'Audio unavailable · Try another song';
+    };
     player.src = mediaUrl;
     playingMedia.append(player);
     miniPlayer.hidden = false;
-    if (embed) miniPlayer.scrollIntoView({ block: 'nearest' });
-    else player.play().catch(() => {});
+    player.play().catch(() => {});
   };
   return button;
 }
@@ -216,8 +141,8 @@ window.addEventListener('play-library-track', ({ detail: { track, trigger } }) =
     if (song) trackPlayButton(song.title, release.artist, song.audioSrc).onclick({ currentTarget: trigger });
     return;
   }
-  if (track.kind === 'catalog' && /^[\w-]{11}$/.test(track.id)) {
-    trackPlayButton(track.title, track.artist, null, track.id).onclick({ currentTarget: trigger });
+  if (track.kind === 'audius' && /^[a-zA-Z0-9]+$/.test(track.id)) {
+    trackPlayButton(track.title, track.artist, streamUrl(track.id)).onclick({ currentTarget: trigger });
     return;
   }
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(track.id)) return;
@@ -411,30 +336,6 @@ const officialReleases = [
     }))
   },
   {
-    artist: 'BTS', title: 'BE', type: 'Album',
-    tracks: [{ title: 'Dynamite', video: 'gdZLi9oWNZg' }]
-  },
-  {
-    artist: 'Billie Eilish', title: 'HIT ME HARD AND SOFT', type: 'Album',
-    tracks: [{ title: 'BIRDS OF A FEATHER', video: 'V9PVRfjEBTI' }]
-  },
-  {
-    artist: 'The Weeknd', title: 'After Hours', type: 'Album',
-    tracks: [{ title: 'Blinding Lights', video: '4NRXx6U8ABQ' }]
-  },
-  {
-    artist: 'ROSÉ & Bruno Mars',
-    tracks: [{ title: 'APT.', video: 'ekr2nIex040' }]
-  },
-  {
-    artist: 'Dua Lipa', title: 'Future Nostalgia', type: 'Album',
-    tracks: [{ title: 'Levitating', video: 'N000qglmmY0' }]
-  },
-  {
-    artist: 'Coldplay', title: 'A Head Full of Dreams', type: 'Album',
-    tracks: [{ title: 'Adventure of a Lifetime', video: 'QtXby3twMmI' }]
-  },
-  {
     artist: 'David Löhstana', title: 'Le Moins Pire (avant la suite)', type: 'Album',
     tracks: [
       {
@@ -473,44 +374,6 @@ const officialReleases = [
       license: 'https://creativecommons.org/licenses/by/3.0/us/'
     }]
   },
-  {
-    artist: 'Gloc-9', title: 'Matrikula', type: 'Album',
-    tracks: [{ title: 'Upuan (feat. Jeazell Grutas)', video: 'yvWVfYwpMD0' }]
-  },
-  {
-    artist: 'Ben&Ben', title: 'Pintig Ng Pasko', type: 'Compilation',
-    tracks: [{ title: 'Bibingka', video: 'AIRCTJREWKM' }]
-  },
-  {
-    artist: 'KASSA',
-    tracks: [{ title: 'Baha II (feat. Flow G)', video: 'wXeMbqEdJ_I' }]
-  },
-  {
-    artist: 'Eraserheads',
-    tracks: [{ title: 'Ang Huling El Bimbo', video: 'lajnSJZpI34' }]
-  },
-  {
-    artist: 'BINI', title: 'Talaarawan', type: 'EP',
-    tracks: [
-      { title: 'Pantropiko', video: 'L4KvD79RwbM' },
-      { title: 'Salamin, Salamin', video: 'rFRB5MT44RI' },
-      { title: 'Karera', video: 'QNV2DmBxChQ' },
-      { title: 'Diyan Ka Lang', video: 'hu8ZEimI6NY' },
-      { title: 'Na Na Nandito Lang', video: 'YSaNuFTlDok' },
-      { title: 'Ang Huling Cha Cha', video: 'jarkeMgFV5M' }
-    ]
-  },
-  {
-    artist: 'Cup of Joe', title: 'Silakbo', type: 'Album',
-    tracks: [
-      { title: 'Multo', video: '2cL2LkST4a4' },
-      { title: 'Pahina', video: 'o4CWUhaXR2k' }
-    ]
-  },
-  {
-    artist: 'Cup of Joe',
-    tracks: [{ title: 'Misteryoso', video: 'GpQ63UI7mQc' }]
-  }
 ];
 
 function catalogRow(title, subtitle, action, select) {
@@ -540,7 +403,7 @@ function catalogRow(title, subtitle, action, select) {
 function officialRows(releases, matchesTrack = () => true) {
   return releases.flatMap(release => release.tracks.filter(track => matchesTrack(track, release)).map(track => {
     const row = catalogRow(track.title, [release.artist, release.title].filter(Boolean).join(' · '));
-    if (track.audioSrc || track.video) row.append(trackPlayButton(track.title, release.artist, track.audioSrc, track.video));
+    row.append(trackPlayButton(track.title, release.artist, track.audioSrc));
     if (track.license) {
       const credit = document.createElement('small');
       credit.className = 'recording-credit';
@@ -553,14 +416,14 @@ function officialRows(releases, matchesTrack = () => true) {
       credit.append(source, ' · ', license, ' · Audio unchanged');
       row.querySelector('.song-details').append(credit);
     }
-    if (!track.video) {
-      if (track.audioSrc) row.append(addToPlaylistButton({ kind: 'licensed', id: track.audioSrc, title: track.title, artist: release.artist }));
-      return row;
-    }
-    row.append(addToPlaylistButton({ kind: 'catalog', id: track.video, title: track.title, artist: release.artist }));
+    row.append(addToPlaylistButton({
+      kind: track.id ? 'audius' : 'licensed', id: track.id || track.audioSrc,
+      title: track.title, artist: release.artist
+    }));
+    if (!track.artwork) return row;
     const artwork = document.createElement('img');
     artwork.className = 'track-artwork';
-    artwork.src = 'https://i.ytimg.com/vi/' + track.video + '/default.jpg';
+    artwork.src = track.artwork;
     artwork.alt = '';
     artwork.loading = 'lazy';
     row.prepend(artwork);
@@ -640,12 +503,12 @@ if (searchForm && typeBar) {
           ...publishedSongs.map(song => [song.title, song.artist, null,
             () => showDetail(song.title, [publishedSearchRow(song)]), '/api/songs/' + song.id + '/audio',
             song.has_cover ? '/api/songs/' + song.id + '/cover' : null]),
-          ...catalogSongs.map(track => [track.title, track.release.artist, track.video,
+          ...catalogSongs.map(track => [track.title, track.release.artist, track.artwork,
             () => showDetail(track.title, officialRows([track.release], candidate => candidate.title === track.title)), track.audioSrc])
         ],
-        artists: artists.map(artist => [artist, '', officialReleases.find(release => release.artist === artist)?.tracks[0]?.video,
+        artists: artists.map(artist => [artist, '', officialReleases.find(release => release.artist === artist)?.tracks[0]?.artwork,
           () => showArtistOnHome(artist, browse.artists)]),
-        albums: albums.map(album => [album.title, album.artist, album.tracks[0]?.video,
+        albums: albums.map(album => [album.title, album.artist, album.tracks[0]?.artwork,
           () => showDetail(album.title, officialRows([album]))])
       };
       const words = normalize(filterInput.value).split(' ').filter(Boolean);
@@ -657,7 +520,7 @@ if (searchForm && typeBar) {
         shelf.parentElement.hidden = !visible;
         hasResults ||= visible;
         const shown = words.length || category !== 'all' ? matches : matches.slice(0, type === 'songs' ? 16 : 4);
-        shelf.replaceChildren(...shown.map(([name, credit, video, open, audioSrc, coverSrc]) => {
+        shelf.replaceChildren(...shown.map(([name, credit, artwork, open, audioSrc, coverSrc]) => {
           const row = document.createElement('li');
           const card = document.createElement('button');
           card.type = 'button';
@@ -670,9 +533,9 @@ if (searchForm && typeBar) {
             ? name.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase()
             : '♪';
           art.append(fallback);
-          if (coverSrc || video) {
+          if (coverSrc || artwork) {
             const image = document.createElement('img');
-            image.src = coverSrc || 'https://i.ytimg.com/vi/' + video + '/mqdefault.jpg';
+            image.src = coverSrc || artwork;
             image.alt = '';
             image.loading = 'lazy';
             image.addEventListener('error', () => image.remove());
@@ -688,7 +551,7 @@ if (searchForm && typeBar) {
           card.append(art, label);
           card.onclick = () => { opener = card; open(); };
           row.append(card);
-          if (type === 'songs' && (audioSrc || video)) row.append(trackPlayButton(name, credit, audioSrc, video));
+          if (type === 'songs' && audioSrc) row.append(trackPlayButton(name, credit, audioSrc));
           return row;
         }));
       }
@@ -777,8 +640,8 @@ if (searchForm && typeBar) {
     results.replaceChildren(...rows);
     moreResults.hidden = resultType !== 'songs' || !nextPage;
     moreResults.disabled = lookupPending;
-    feedback.textContent = lookupPending && resultType !== 'albums' ? 'Looking for more official releases…'
-      : lookupFailed && resultType !== 'albums' ? 'Additional official releases are temporarily unavailable.'
+    feedback.textContent = lookupPending && resultType !== 'albums' ? 'Looking for more tracks on Audius…'
+      : lookupFailed && resultType !== 'albums' ? 'Additional tracks on Audius are temporarily unavailable.'
       : rows.length ? '' : 'No ' + resultType + ' found in the catalog.';
   }
 
@@ -815,7 +678,7 @@ if (searchForm && typeBar) {
     nextPage = undefined;
     additionalReleases = [];
     lookupFailed = false;
-    lookupPending = query.length >= 2;
+    lookupPending = true;
     if (query) {
       recent = [query, ...recent.filter(value => value.toLowerCase() !== query.toLowerCase())].slice(0, 6);
       try { localStorage.setItem(historyKey, JSON.stringify(recent)); } catch {}
@@ -839,13 +702,17 @@ if (searchForm && typeBar) {
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
       });
       if (controller.signal.aborted) return;
-      const known = new Set(officialReleases.flatMap(release => release.tracks.map(track => track.video)));
-      for (const release of additionalReleases) known.add(release.tracks[0].video);
+      const known = new Set([...officialReleases, ...additionalReleases].flatMap(release => release.tracks.map(track => track.id)));
+      const pageReleases = [];
       for (const track of tracks) {
-        if (!/^[\w-]{11}$/.test(track.video) || known.has(track.video)) continue;
-        known.add(track.video);
-        additionalReleases.push({ artist: track.artist, tracks: [track] });
+        if (!/^[a-zA-Z0-9]+$/.test(track.id) || known.has(track.id)) continue;
+        known.add(track.id);
+        pageReleases.push({ artist: track.artist, tracks: [{ ...track, audioSrc: streamUrl(track.id) }] });
       }
+      if (!query && !page) {
+        officialReleases.unshift(...pageReleases);
+        window.dispatchEvent(new Event('published-songs-updated'));
+      } else additionalReleases.push(...pageReleases);
       nextPage = nextPageToken === page ? undefined : nextPageToken;
     } catch {
       if (controller.signal.aborted) return;
@@ -873,7 +740,7 @@ if (searchForm && typeBar) {
     if (!viewingDetails) renderSearch();
   });
   renderRecent();
-  renderSearch();
+  loadCatalogPage();
 }
 
 async function refresh(signedIn) {
